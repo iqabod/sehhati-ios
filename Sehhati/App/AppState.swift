@@ -13,10 +13,17 @@ struct Settings: Codable, Equatable {
 @MainActor
 @Observable
 final class AppState {
+    #if CLINIC_APP
+    /// The doctors' app: doctors and clinic staff only.
+    nonisolated static let platform = "clinic"
+    #else
+    /// The patients' app: guests and patients only.
+    nonisolated static let platform = "patient"
+    #endif
     var settings: Settings { didSet { save(); apply() } }
     var account: Account?
     var restoring = true
-    let demo = DemoBackend()
+    let demo = DemoBackend(platform: AppState.platform)
     private(set) var api: API
 
     var isTrial: Bool { settings.serverURL.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -32,7 +39,7 @@ final class AppState {
 
     /// Language and server follow the settings. Clinic and admin screens stay Arabic.
     func apply() {
-        let wantsEn = settings.lang == "en" && (account == nil || account?.isPatient == true)
+        let wantsEn = AppState.platform == "patient" && settings.lang == "en" && (account == nil || account?.isPatient == true)
         L10n.lang = wantsEn ? .en : .ar
         if isTrial { api.backend = demo; api.baseURL = nil }
         else if let u = URL(string: settings.serverURL.trimmingCharacters(in: .whitespaces)) { api.backend = RemoteBackend(base: u); api.baseURL = u }
@@ -50,14 +57,18 @@ final class AppState {
         if isTrial, await demo.currentToken() == nil { return }
         do {
             let s: SessionCheck = try await api.get("/api/session")
-            account = s.user
-        } catch let e as APIError where e.status == 401 {
+            // A session saved by an older version for an account this app is not for is dropped.
+            if AppState.fits(s.user) { account = s.user } else { Keychain.set(nil) }
+        } catch let e as APIError where e.status == 401 || e.code == "wrong_platform" {
             Keychain.set(nil)
         } catch {
             // Offline: stay signed out on this launch rather than guessing the role.
         }
         apply()
     }
+
+    /// Which accounts this app signs in. The server enforces the same.
+    static func fits(_ a: Account) -> Bool { platform == "clinic" ? a.isClinic : a.isPatient }
 
     func signedIn(token: String?, user: Account) {
         if let token { Keychain.set(token) }

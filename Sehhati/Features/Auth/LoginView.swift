@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One sign-in for everyone: phone → code → (new patients) name, gender, birth date.
+/// Sign-in: phone → code → (new patients, patient app only) name, gender, birth date.
 struct LoginView: View {
     @Environment(AppState.self) private var app
     /// Why we ask for the number here (for example: to confirm a booking).
@@ -33,7 +33,9 @@ struct LoginView: View {
                     }
                     if !error.isEmpty { Notice(text: error, tone: .bad) }
                     if app.isTrial {
-                        Notice(text: L("وضع التجربة: الرمز 123456. أرقام للتجربة: 0770 123 4567 دكتور، 0780 111 2222 موظفة استقبال، 0770 000 0000 إدارة، وأي رقم ثاني مريض."))
+                        Notice(text: AppState.platform == "clinic"
+                               ? "وضع التجربة: الرمز 123456. الدكتور 0770 123 4567، موظفة الاستقبال 0780 111 2222."
+                               : L("وضع التجربة: الرمز 123456. أي رقم موبايل يدخل كمريض."))
                     }
                 }
                 .padding(20)

@@ -1,12 +1,10 @@
 import SwiftUI
 
 /// The account tab before signing in. Looking around and booking need no account; the phone number is
-/// checked by code only when a booking is confirmed. Doctors, clinic staff and admins sign in here with
-/// their number: there is no role to pick, the server decides it.
+/// checked by code only when a booking is confirmed. Doctors and clinic staff use the doctors' app.
 struct GuestAccountView: View {
     @Environment(AppState.self) private var app
     @State private var showLogin = false
-    @State private var showStaffLogin = false
 
     var body: some View {
         ZStack {
@@ -38,10 +36,9 @@ struct GuestAccountView: View {
                             .surface(radius: 16)
                     }
                     .buttonStyle(.plain)
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Text(L("للأطباء وموظفي العيادات")).font(.headline)
-                        Text(L("حسابات الأطباء تنعمل من إدارة صحتي، وموظف العيادة يضيفه الطبيب. ادخل برقمك المسجّل.")).font(.footnote).foregroundStyle(Palette.body)
-                        ActionButton(title: L("دخول الأطباء والعيادات"), color: Palette.navy, outline: true, small: true) { showStaffLogin = true }
+                        Text(L("الأطباء وموظفو العيادات عدهم تطبيق خاص: «صحتي للأطباء». حسابات الأطباء تنعمل من إدارة صحتي.")).font(.footnote).foregroundStyle(Palette.body)
                     }
                     .surface()
                     if app.isTrial {
@@ -53,7 +50,6 @@ struct GuestAccountView: View {
         }
         .navigationTitle(L("حسابي"))
         .navigationDestination(isPresented: $showLogin) { LoginView() }
-        .navigationDestination(isPresented: $showStaffLogin) { LoginView(reason: L("ادخل برقم الموبايل المسجّل بحساب العيادة.")) }
     }
 
     private func step(_ n: Int, _ icon: String, _ text: String) -> some View {

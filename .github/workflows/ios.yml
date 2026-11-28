@@ -1,4 +1,4 @@
-name: Build iPhone app (IPA)
+name: Build iPhone apps (IPA)
 
 on:
   push:
@@ -20,32 +20,43 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
-      - name: Build for iPhone (unsigned)
+      - name: Build both apps for iPhone (unsigned)
         run: |
           set -o pipefail
-          xcodebuild \
-            -project Sehhati.xcodeproj \
-            -scheme Sehhati \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tee build.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
-          grep -q "BUILD SUCCEEDED" build.log
+          for scheme in Sehhati SehhatiDoctor; do
+            xcodebuild \
+              -project Sehhati.xcodeproj \
+              -scheme $scheme \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              build 2>&1 | tee -a build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          done
+          test "$(grep -c 'BUILD SUCCEEDED' build.log)" -eq 2
 
-      - name: Package the unsigned IPA
+      - name: Package the unsigned IPAs
         run: |
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/Sehhati.app Payload/
-          zip -qry Sehhati-unsigned.ipa Payload
-          ls -la Sehhati-unsigned.ipa
+          for app in Sehhati SehhatiDoctor; do
+            rm -rf Payload && mkdir -p Payload
+            cp -R build/Build/Products/Release-iphoneos/$app.app Payload/
+            zip -qry $app-unsigned.ipa Payload
+          done
+          ls -la *.ipa
 
-      - name: Upload the IPA
+      - name: Upload the patient app
         uses: actions/upload-artifact@v4
         with:
           name: Sehhati-unsigned-ipa
           path: Sehhati-unsigned.ipa
+          retention-days: 30
+
+      - name: Upload the doctors' app
+        uses: actions/upload-artifact@v4
+        with:
+          name: SehhatiDoctor-unsigned-ipa
+          path: SehhatiDoctor-unsigned.ipa
           retention-days: 30
 
       - name: Upload the build log
@@ -59,6 +70,6 @@ jobs:
       - name: Check the app on a simulator (compile for simulator)
         run: |
           set -o pipefail
-          xcodebuild -project Sehhati.xcodeproj -scheme Sehhati -configuration Debug \
+          xcodebuild -project Sehhati.xcodeproj -scheme SehhatiDoctor -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim \
             CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true

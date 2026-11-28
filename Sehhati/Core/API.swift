@@ -38,12 +38,15 @@ enum Keychain {
 
 struct RemoteBackend: Backend {
     let base: URL
+    /// patient | clinic: the server signs in only this app's accounts and locks the session to it.
+    var platform: String = AppState.platform
 
     func send(_ method: String, _ path: String, _ body: [String: Any]?) async throws -> Data {
         guard let url = URL(string: path, relativeTo: base) else { throw APIError(status: 0, code: "bad_url", message: L("عنوان الخادم مو صحيح")) }
         var r = URLRequest(url: url, timeoutInterval: body?["image"] != nil ? 60 : 15)
         r.httpMethod = method
         r.setValue("app", forHTTPHeaderField: "X-Sehhati-Client")
+        r.setValue(platform, forHTTPHeaderField: "X-Sehhati-Platform")
         if let t = Keychain.get() { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         if let body {
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")

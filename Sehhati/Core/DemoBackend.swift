@@ -30,8 +30,11 @@ actor DemoBackend: Backend {
     private var schedule: J = ["workDays": "1111101", "fromMin": 1020, "toMin": 1260, "slotMin": 15, "breaks": [[Int]](), "dailyCap": NSNull(), "paused": false]
     private var closedDays: [J] = []
     private var photos: [String: Data] = [:]  // doctor id → JPEG set by the admin
+    /// Which app this is (patient | clinic), like the real server's X-Sehhati-Platform.
+    private let platform: String
 
-    init() {
+    init(platform: String = "any") {
+        self.platform = platform
         let now = Date().timeIntervalSince1970 * 1000
         func doc(_ id: String, _ name: String, _ g: String, _ spec: String, _ years: Int, _ fee: Int, _ bio: String, _ from: Int, _ to: Int, _ area: String) -> J {
             ["id": id, "name": name, "gender": g, "specialty": spec, "bio": bio, "yearsExperience": years, "qualification": NSNull(), "clinicAddress": "بغداد",
@@ -135,6 +138,16 @@ actor DemoBackend: Backend {
             if seg(3) == "start" { let ph = try normalize(b["phone"]); pendingPhone = ph; return try out(["phone": ph, "mode": "demo", "cooldownSeconds": 30]) }
             let ph = try normalize(b["phone"])
             guard (b["code"] as? String) == "123456" else { throw fail(400, "wrong", "الرمز غلط، باقي 4 محاولات") }
+            // Each app signs in only its own accounts, like the real server.
+            let allowed = ["patient": ["patient"], "clinic": ["doctor", "clinic_staff"], "admin": ["admin", "super_admin"]][platform]
+            if let allowed {
+                if let u = users[ph], !allowed.contains(u["role"] as? String ?? "") {
+                    throw fail(403, "wrong_platform", platform == "patient"
+                        ? "هذا التطبيق للمرضى. الأطباء وموظفو العيادات يدخلون من تطبيق «صحتي للأطباء»، والإدارة من موقع الإدارة"
+                        : "هذا التطبيق للأطباء وموظفي العيادات. المرضى يحجزون من تطبيق «صحتي»، والإدارة تدخل من موقع الإدارة")
+                }
+                if users[ph] == nil && platform != "patient" { throw fail(403, "not_registered", "هالرقم مو مسجّل بحساب عيادة. حساب الطبيب تسويه إدارة صحتي، وموظف العيادة يضيفه الطبيب") }
+            }
             if let u = users[ph] {
                 if (u["status"] as? String) == "suspended" { throw fail(403, "suspended", "هالحساب موقوف. تواصل ويا إدارة صحتي") }
                 token = UUID().uuidString; me = u; addAudit(actor(), "login.\(u["role"] ?? "")", "")
@@ -143,6 +156,7 @@ actor DemoBackend: Backend {
             pendingPhone = ph
             return try out(["status": "needs_profile", "registrationToken": "demo-\(ph)", "phone": ph])
         case ("POST", "patients", "register"):
+            if platform != "patient" && platform != "any" { throw fail(403, "wrong_platform", "حساب المريض يتسوى من تطبيق «صحتي»") }
             guard let ph = pendingPhone, (b["registrationToken"] as? String) == "demo-\(ph)" else { throw fail(401, "ticket", "انتهت مهلة التسجيل، ادخل رقمك من جديد") }
             let name = (b["fullName"] as? String ?? "").trimmingCharacters(in: .whitespaces)
             guard name.count >= 3 else { throw fail(422, "invalid", "اكتب اسمك الكامل") }

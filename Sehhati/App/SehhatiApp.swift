@@ -11,29 +11,44 @@ struct SehhatiApp: App {
                 .environment(\.layoutDirection, app.layoutDirection)
                 .preferredColorScheme(app.colorScheme)
                 .dynamicTypeSize(app.typeSize)
-                .tint(Palette.teal)
+                .tint(AppState.platform == "clinic" ? Palette.navy : Palette.teal)
         }
     }
 }
 
-/// Guests and patients → the patient screens. Doctors, staff and admins → their own screens, after signing in.
+#if CLINIC_APP
+/// The doctors' app: sign-in first. Only doctors and clinic staff get in; the server decides who is who.
+struct RootView: View {
+    @Environment(AppState.self) private var app
+
+    var body: some View {
+        let key = app.account.map { "\($0.role)-\($0.id)" } ?? "signed-out"
+        Group {
+            if app.restoring {
+                ZStack { AppBackground(); ProgressView() }
+            } else if let a = app.account, a.isClinic {
+                ClinicTabs()
+            } else {
+                DoctorWelcomeView()
+            }
+        }
+        .id(key)
+        .task { await app.restore() }
+    }
+}
+#else
+/// The patients' app: no sign-in needed to look around. Guests browse doctors and book with their phone number.
 struct RootView: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
         // Reading the language here redraws everything when it changes. Guests and patients share the
         // same screens, so signing in while booking keeps the booking on screen.
-        let a = app.account
-        let key = "\(app.settings.lang)-\(a == nil || a?.isPatient == true ? "patient" : a!.role)"
+        let key = app.settings.lang
         Group {
             if app.restoring {
                 ZStack { AppBackground(); ProgressView() }
-            } else if let a = app.account, !a.isPatient {
-                if a.isClinic { ClinicTabs() }
-                else if a.isAdmin { AdminTabs() }
-                else { PatientTabs() }
             } else {
-                // No sign-in needed to look around: guests browse doctors and book with their phone number.
                 PatientTabs()
             }
         }
@@ -41,3 +56,4 @@ struct RootView: View {
         .task { await app.restore() }
     }
 }
+#endif

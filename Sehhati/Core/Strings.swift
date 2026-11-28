@@ -422,4 +422,6 @@ let EN: [String: String] = [
     "هالرقم مسجّل كحساب عيادة أو إدارة. الحجز يكون من حساب مريض.": "This number belongs to a clinic or admin account. Bookings are made from a patient account.",
     "حجوزاتك تظهر هنا": "Your bookings show here",
     "سجّل دخول برقمك حتى تشوف حجوزاتك وحالتها.": "Sign in with your number to see your bookings and their status.",
+    "وضع التجربة: الرمز 123456. أي رقم موبايل يدخل كمريض.": "Trial mode: the code is 123456. Any phone number signs in as a patient.",
+    "الأطباء وموظفو العيادات عدهم تطبيق خاص: «صحتي للأطباء». حسابات الأطباء تنعمل من إدارة صحتي.": "Doctors and clinic staff have their own app: “Sehhati for Doctors”. Doctor accounts are created by Sehhati's team.",
 ]
