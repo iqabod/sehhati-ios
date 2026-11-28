@@ -20,6 +20,11 @@ targets:
     platform: iOS
     sources:
       - path: Sehhati
+    # Keeps the classic iOS look on iOS 26 too (no Liquid Glass bars or tab bar).
+    info:
+      path: Config/Info.plist
+      properties:
+        UIDesignRequiresCompatibility: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: iq.sehhati.app
@@ -30,6 +35,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "صحتي"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "حتى الدكتور يصوّر الوصفة الورقية أو وثائق التوثيق."
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "حتى تختار صورة وصفة أو وثيقة من صورك."
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO

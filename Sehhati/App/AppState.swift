@@ -5,7 +5,6 @@ import Observation
 struct Settings: Codable, Equatable {
     var lang: String = "ar"          // ar | en (patient screens)
     var theme: String = "system"     // system | light | dark
-    var glass: Bool = true           // Liquid Glass on iOS 26, frosted glass before
     var textSize: Int = 0            // 0 normal, 1 large, 2 larger
     var easy: Bool = false           // older users: bigger everything
     var serverURL: String = ""       // empty = trial mode on this phone

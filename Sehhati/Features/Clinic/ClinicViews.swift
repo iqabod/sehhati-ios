@@ -98,7 +98,7 @@ struct TodayView: View {
             }
         }
         .padding(18)
-        .background(Palette.navy.opacity(app.settings.glass ? 0.82 : 1), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(Palette.navy, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
     private func tile(_ t: String, _ n: Int?) -> some View {
@@ -168,7 +168,12 @@ struct RequestCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack { Text(Fmt.dateAt(appt.day, appt.startMin)).font(.headline); Spacer(); StatusPill(status: appt.status) }
             Text(appt.patientName ?? "").font(.subheadline.weight(.bold))
-            if let p = appt.patientPhone { Text(Fmt.phone(p)).font(.footnote).environment(\.layoutDirection, .leftToRight) }
+            if let p = appt.patientPhone {
+                HStack(spacing: 6) {
+                    Text(Fmt.phone(p)).font(.footnote).environment(\.layoutDirection, .leftToRight)
+                    if appt.source == nil || appt.source == "app" { Label("مؤكد برمز التحقق", systemImage: "checkmark.seal.fill").font(.caption2.weight(.bold)).foregroundStyle(Palette.green) }
+                }
+            }
             if let r = appt.reason, !r.isEmpty { Text("سبب الزيارة: \(r)").font(.footnote).foregroundStyle(Palette.body) }
             if !error.isEmpty { Notice(text: error, tone: .bad) }
             HStack(spacing: 8) {
@@ -269,11 +274,15 @@ struct ClinicAppointmentsView: View {
     @Environment(AppState.self) private var app
     @State private var list: [Appointment]?
     @State private var error = ""
+    @State private var msg = ""
+    @State private var booking = false
     var body: some View {
         ZStack {
             AppBackground(tint: Palette.navy)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
+                    ActionButton(title: "+ حجز موعد لمريض", color: Palette.navy) { booking = true }
+                    if !msg.isEmpty { Notice(text: msg, tone: .ok) }
                     if !error.isEmpty { Notice(text: error, tone: .bad) }
                     if let list {
                         let active = list.filter { ["pending", "confirmed"].contains($0.status) }
@@ -290,6 +299,7 @@ struct ClinicAppointmentsView: View {
         }
         .navigationTitle("المواعيد")
         .task { await load() }
+        .sheet(isPresented: $booking) { ManualBookingSheet { m in msg = m; Task { await load() } } }
     }
     private func load() async {
         do { let r: Appointments = try await app.api.get("/api/doctor/appointments" + API.q(["from": Fmt.today, "to": Fmt.addDays(Fmt.today, 13)])); list = r.appointments }
@@ -363,6 +373,10 @@ struct PatientFileView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(p.fullName).font(.title2.weight(.heavy))
                             Text("رقم المريض \(p.number)\(p.phone.map { " · " + Fmt.phone($0) } ?? "")").font(.subheadline)
+                            if p.phone != nil {
+                                Label(p.hasApp ? "الرقم مؤكد برمز التحقق (حساب بالتطبيق)" : "الرقم مكتوب من العيادة، مو مؤكد برمز", systemImage: p.hasApp ? "checkmark.seal.fill" : "exclamationmark.circle")
+                                    .font(.caption.weight(.bold)).foregroundStyle(p.hasApp ? Palette.green : Palette.amber)
+                            }
                             Text([p.ageYears.map { "\($0) سنة" }, p.gender == "male" ? "ذكر" : p.gender == "female" ? "أنثى" : nil].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Palette.body)
                         }
                         .surface()
@@ -616,5 +630,123 @@ enum ImageTools {
         let out = UIGraphicsImageRenderer(size: size).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
         guard let jpg = out.jpegData(compressionQuality: 0.85) else { return nil }
         return "data:image/jpeg;base64," + jpg.base64EncodedString()
+    }
+}
+
+// MARK: - Booking by hand (phone call, WhatsApp, at the desk)
+
+/// The clinic books a future time for a patient in its registry. Confirmed at once; the server checks
+/// the doctor's hours, closed days and that the time and the day are free.
+struct ManualBookingSheet: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let done: (String) -> Void
+    @State private var doctor: Doctor?
+    @State private var slots: Slots?
+    @State private var q = ""
+    @State private var found: [ClinicPatient] = []
+    @State private var patient: ClinicPatient?
+    @State private var newName = ""
+    @State private var newPhone = ""
+    @State private var day = Fmt.today
+    @State private var picked: Int?
+    @State private var source = "phone"
+    @State private var reason = ""
+    @State private var error = ""
+    @State private var busy = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let p = patient {
+                    Section("المريض") {
+                        Text("\(p.fullName) · رقم \(p.number)").font(.headline)
+                        Button("غيّر المريض") { patient = nil }
+                    }
+                    Section("اليوم") {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack { ForEach((0..<14).map { Fmt.addDays(Fmt.today, $0) }, id: \.self) { d in Chip(text: Fmt.relativeDay(d), on: d == day, color: Palette.navy) { day = d; picked = nil } } }
+                        }
+                        Text(Fmt.longDate(day)).font(.footnote).foregroundStyle(Palette.body)
+                    }
+                    Section("الوقت") {
+                        let list = freeTimes()
+                        if list.isEmpty { Text(slots?.closed?[day] ?? "ماكو أوقات فارغة بهاليوم").foregroundStyle(Palette.body) }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 8)], spacing: 8) {
+                            ForEach(list, id: \.self) { m in
+                                Button { picked = m } label: {
+                                    Text(Fmt.time(m)).font(.subheadline.weight(.bold)).frame(maxWidth: .infinity, minHeight: 40)
+                                        .foregroundStyle(picked == m ? .white : Palette.ink)
+                                        .background(picked == m ? Palette.navy : Palette.navyLight, in: RoundedRectangle(cornerRadius: 10))
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    Section("من وين الحجز؟") {
+                        Picker("المصدر", selection: $source) { ForEach(["phone", "whatsapp", "walk_in", "referral"], id: \.self) { Text(sourceLabels[$0] ?? $0).tag($0) } }.pickerStyle(.segmented)
+                        TextField("سبب الزيارة (اختياري)", text: $reason)
+                    }
+                    Section(footer: Text("الحجز من العيادة يتأكد مباشرة. إذا المريض عنده التطبيق يوصله إشعار.")) {
+                        Button(busy ? "جاري الحجز..." : "احجز الموعد") { Task { await book(p) } }.disabled(busy || picked == nil)
+                    }
+                } else {
+                    Section { TextField("ابحث بالاسم أو الرقم أو رقم المريض", text: $q) }
+                    Section("سجل العيادة") {
+                        ForEach(found) { p in Button { patient = p } label: { VStack(alignment: .leading) { Text(p.fullName).font(.headline); Text("رقم \(p.number)\(p.phone.map { " · " + Fmt.phone($0) } ?? "")").font(.caption) } } }
+                        if found.isEmpty { Text(q.isEmpty ? "سجل العيادة فارغ." : "ماكو مريض بهالبحث.").foregroundStyle(Palette.body) }
+                    }
+                    Section("مريض جديد") {
+                        TextField("اسم المريض", text: $newName)
+                        TextField("رقم الموبايل (اختياري)", text: $newPhone).keyboardType(.phonePad)
+                        Button("سجّله واختار الموعد") { Task { await create() } }.disabled(newName.count < 2 || busy)
+                    }
+                }
+                if !error.isEmpty { Section { Text(error).foregroundStyle(Palette.red) } }
+            }
+            .navigationTitle("حجز موعد لمريض")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { dismiss() } } }
+            .task(id: q) { try? await Task.sleep(nanoseconds: 250_000_000); if let r: ClinicPatients = try? await app.api.get("/api/doctor/patients" + API.q(["q": q])) { found = r.patients } }
+            .task { await loadHours() }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+    }
+
+    private func freeTimes() -> [Int] {
+        guard let d = doctor else { return [] }
+        let wd = Fmt.weekday(day)
+        guard d.hours.days.indices.contains(wd), d.hours.days[wd], slots?.closed?[day] == nil else { return [] }
+        let taken = Set(slots?.taken[day] ?? [])
+        let nowMin = day == Fmt.today ? (slots?.now?.min ?? Fmt.nowMin()) : -1
+        let breaks = d.hours.breaks ?? []
+        return stride(from: d.hours.fromMin, to: d.hours.toMin - d.hours.slotMin + 1, by: max(d.hours.slotMin, 5)).filter { m in
+            m > nowMin && !taken.contains(m) && !breaks.contains { $0.count == 2 && m >= $0[0] && m < $0[1] }
+        }
+    }
+    private func loadHours() async {
+        do {
+            let dash: Dashboard = try await app.api.get("/api/doctor/dashboard")
+            let one: DoctorOne = try await app.api.get("/api/doctors/\(API.enc(dash.doctor.id))")
+            doctor = one.doctor
+            slots = try await app.api.get("/api/doctors/\(API.enc(dash.doctor.id))/slots" + API.q(["from": Fmt.today, "to": Fmt.addDays(Fmt.today, 13)]))
+        } catch { self.error = "ما گدرنا نجيب أوقات الدوام: " + error.localizedDescription }
+    }
+    private func create() async {
+        busy = true; error = ""; defer { busy = false }
+        var b: [String: Any] = ["fullName": newName]
+        if !newPhone.isEmpty { b["phone"] = newPhone }
+        do { let r: ClinicPatientOne = try await app.api.post("/api/doctor/patients", b); patient = r.patient; newName = ""; newPhone = "" }
+        catch { self.error = error.localizedDescription }
+    }
+    private func book(_ p: ClinicPatient) async {
+        guard let m = picked else { return }
+        busy = true; error = ""; defer { busy = false }
+        do {
+            let _: AppointmentOne = try await app.api.post("/api/doctor/appointments", ["patientId": p.id, "day": day, "startMin": m, "source": source, "reason": reason])
+            done("انحجز موعد \(p.fullName): \(Fmt.dateAt(day, m))")
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+            slots = try? await app.api.get("/api/doctors/\(API.enc(doctor?.id ?? ""))/slots" + API.q(["from": Fmt.today, "to": Fmt.addDays(Fmt.today, 13)]))
+        }
     }
 }

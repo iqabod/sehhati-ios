@@ -16,23 +16,25 @@ struct SehhatiApp: App {
     }
 }
 
-/// Signed out → welcome. Signed in → the screens for the role the server gave this account.
+/// Guests and patients → the patient screens. Doctors, staff and admins → their own screens, after signing in.
 struct RootView: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
-        // Reading the language here redraws everything when it changes.
-        let key = "\(app.settings.lang)-\(app.account?.role ?? "-")"
+        // Reading the language here redraws everything when it changes. Guests and patients share the
+        // same screens, so signing in while booking keeps the booking on screen.
+        let a = app.account
+        let key = "\(app.settings.lang)-\(a == nil || a?.isPatient == true ? "patient" : a!.role)"
         Group {
             if app.restoring {
                 ZStack { AppBackground(); ProgressView() }
-            } else if let a = app.account {
-                if a.isPatient { PatientTabs() }
-                else if a.isClinic { ClinicTabs() }
+            } else if let a = app.account, !a.isPatient {
+                if a.isClinic { ClinicTabs() }
                 else if a.isAdmin { AdminTabs() }
-                else { WelcomeView() }
+                else { PatientTabs() }
             } else {
-                WelcomeView()
+                // No sign-in needed to look around: guests browse doctors and book with their phone number.
+                PatientTabs()
             }
         }
         .id(key)

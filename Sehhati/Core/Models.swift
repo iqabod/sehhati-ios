@@ -54,8 +54,10 @@ struct Doctor: Codable, Identifiable, Hashable {
     let isDemo: Bool?
     let verified: Bool?
     let branches: [Branch]?
+    var photoUrl: String? = nil
+    var area: String? = nil
 }
-struct DoctorList: Decodable { let doctors: [Doctor]; let specialties: [String]? }
+struct DoctorList: Decodable { let doctors: [Doctor]; let specialties: [String]?; let areas: [String]? }
 struct DoctorOne: Decodable { let doctor: Doctor }
 struct Slots: Decodable {
     let taken: [String: [Int]]
@@ -168,7 +170,7 @@ struct MyDocs: Decodable { let status: String; let documents: [DoctorDoc] }
 struct Docs: Decodable { let documents: [DoctorDoc] }
 
 // Admin
-struct AdminDoctor: Codable, Identifiable { let id: String; let name: String; let specialty: String; var status: String; let verified: Bool; let isDemo: Bool; let phone: String? }
+struct AdminDoctor: Codable, Identifiable { let id: String; let name: String; let specialty: String; var status: String; let verified: Bool; let isDemo: Bool; let phone: String?; var photoUrl: String? = nil }
 struct AdminDoctors: Decodable { let doctors: [AdminDoctor]; let counts: [String: Int]? }
 struct AdminPatient: Codable, Identifiable { let id: String; let fullName: String; let phone: String; let status: String; let age: Int?; let bookings: Int?; let noShows: Int?; let createdAt: Double }
 struct AdminPatients: Decodable { let total: Int; let patients: [AdminPatient] }

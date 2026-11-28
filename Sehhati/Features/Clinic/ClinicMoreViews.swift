@@ -19,6 +19,7 @@ struct ClinicMoreView: View {
                         link("building.2.fill", "الفروع") { BranchesView() }
                         link("doc.badge.plus", "وثائق التوثيق") { DocumentsView() }
                     }
+                    link("bell.fill", "الإشعارات (طلبات الحجز الجديدة)") { NotificationsView() }
                     link("qrcode", "رمز QR للعيادة") { QrView() }
                     link("tv.fill", "شاشة الانتظار") { QueueDisplayView() }
                     link("paintbrush.fill", "طريقة العرض") { SettingsView() }

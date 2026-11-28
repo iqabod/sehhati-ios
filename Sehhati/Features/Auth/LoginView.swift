@@ -3,6 +3,10 @@ import SwiftUI
 /// One sign-in for everyone: phone → code → (new patients) name, gender, birth date.
 struct LoginView: View {
     @Environment(AppState.self) private var app
+    /// Why we ask for the number here (for example: to confirm a booking).
+    var reason: String? = nil
+    /// Called once the account is signed in.
+    var onDone: (() -> Void)? = nil
     enum Step { case phone, code, profile }
     @State private var step: Step = .phone
     @State private var phone = ""
@@ -21,6 +25,7 @@ struct LoginView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(step == .profile ? L("أكمل بياناتك") : step == .code ? L("رمز التحقق") : L("هلا بيك")).font(.largeTitle.weight(.heavy)).foregroundStyle(Palette.ink)
+                    if let reason, step == .phone { Notice(text: reason, tone: .ok) }
                     switch step {
                     case .phone: phoneStep
                     case .code: codeStep
@@ -92,7 +97,7 @@ struct LoginView: View {
         do {
             let r: VerifyResult = try await app.api.post("/api/auth/otp/verify", ["phone": phone, "code": code])
             if r.status == "needs_profile" { regToken = r.registrationToken ?? ""; step = .profile; return }
-            if let u = r.user { app.signedIn(token: r.token, user: u) }
+            if let u = r.user { app.signedIn(token: r.token, user: u); onDone?() }
         } catch { self.error = error.localizedDescription; code = "" }
     }
 
@@ -101,6 +106,7 @@ struct LoginView: View {
         do {
             let r: SessionResult = try await app.api.post("/api/patients/register", ["registrationToken": regToken, "fullName": name, "gender": gender, "birthDate": Fmt.iso(birth)])
             app.signedIn(token: r.token, user: r.user)
+            onDone?()
         } catch { self.error = error.localizedDescription }
     }
 }

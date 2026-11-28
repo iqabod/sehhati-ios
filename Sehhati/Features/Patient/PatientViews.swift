@@ -5,7 +5,7 @@ struct PatientTabs: View {
         TabView {
             NavigationStack { DoctorsView() }.tabItem { Label(L("الدكاترة"), systemImage: "stethoscope") }
             NavigationStack { MyAppointmentsView() }.tabItem { Label(L("مواعيدي"), systemImage: "calendar") }
-            NavigationStack { AccountView() }.tabItem { Label(L("حسابي"), systemImage: "person.crop.circle") }
+            NavigationStack { AccountTab() }.tabItem { Label(L("حسابي"), systemImage: "person.crop.circle") }
         }
     }
 }
@@ -16,6 +16,7 @@ struct DoctorsView: View {
     @Environment(AppState.self) private var app
     @State private var q = ""
     @State private var spec = "الكل"
+    @State private var area = "الكل"
     @State private var list: DoctorList?
     @State private var error = ""
     @State private var turns: [Turn] = []
@@ -34,6 +35,14 @@ struct DoctorsView: View {
                             ForEach(["الكل"] + (list?.specialties ?? []), id: \.self) { s in Chip(text: L(s), on: s == spec) { spec = s } }
                         }
                     }
+                    if !(list?.areas ?? []).isEmpty || area != "الكل" {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "mappin.and.ellipse").foregroundStyle(Palette.body)
+                                ForEach(["الكل"] + (list?.areas ?? []), id: \.self) { a in Chip(text: a == "الكل" ? L("كل المناطق") : a, on: a == area, color: Palette.navy) { area = a } }
+                            }
+                        }
+                    }
                     SectionTitle(text: L("الأطباء المتاحين"), trailing: list.map { L("{n} دكتور", ["n": $0.doctors.count]) })
                     if app.isTrial { Notice(text: L("الأطباء المعروضين بيانات تجريبية، مو أطباء حقيقيين.")) }
                     if !error.isEmpty { Notice(text: error, tone: .bad) }
@@ -49,7 +58,7 @@ struct DoctorsView: View {
             .refreshable { await load() }
         }
         .navigationDestination(for: Doctor.self) { DoctorDetailView(doctorId: $0.id) }
-        .task(id: "\(q)|\(spec)") {
+        .task(id: "\(q)|\(spec)|\(area)") {
             try? await Task.sleep(nanoseconds: q.isEmpty ? 0 : 300_000_000)
             await load()
         }
@@ -59,28 +68,30 @@ struct DoctorsView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Initial(name: app.account?.fullName ?? "•", size: 46)
+            if let a = app.account { Initial(name: a.fullName, size: 46) }
+            else { Image(systemName: "heart.text.square.fill").font(.system(size: 26)).foregroundStyle(.white).frame(width: 46, height: 46).background(Palette.teal, in: RoundedRectangle(cornerRadius: 14)) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(L("هلا، {name}", ["name": app.account?.fullName.split(separator: " ").first.map(String.init) ?? ""])).font(.title2.weight(.heavy)).foregroundStyle(Palette.ink)
+                Text(app.account.map { L("هلا، {name}", ["name": $0.fullName.split(separator: " ").first.map(String.init) ?? ""]) } ?? L("هلا بيك")).font(.title2.weight(.heavy)).foregroundStyle(Palette.ink)
                 Text(L("اختار دكتور واحجز موعدك بخطوتين")).font(.subheadline).foregroundStyle(Palette.body)
             }
             Spacer()
-            NavigationLink { NotificationsView() } label: {
+            if app.account != nil { NavigationLink { NotificationsView() } label: {
                 Image(systemName: "bell.fill").font(.title3).foregroundStyle(Palette.tealDark).frame(width: 44, height: 44).surface(radius: 14, padding: 0)
             }
-            .accessibilityLabel(L("الإشعارات"))
+            .accessibilityLabel(L("الإشعارات")) }
         }
     }
 
     private func load() async {
-        do { list = try await app.api.get("/api/doctors" + API.q(["q": q, "specialty": spec == "الكل" ? "" : spec])); error = "" }
+        do { list = try await app.api.get("/api/doctors" + API.q(["q": q, "specialty": spec == "الكل" ? "" : spec, "area": area == "الكل" ? "" : area])); error = "" }
         catch { self.error = error.localizedDescription; app.handle(error) }
     }
 
     /// The patient's turn at a clinic today, refreshed every 10 seconds while this screen is open.
     private func pollTurns() async {
         while !Task.isCancelled {
-            if let t: Turns = try? await app.api.get("/api/queue/mine") { turns = t.turns }
+            if app.account == nil { turns = [] }
+            else if let t: Turns = try? await app.api.get("/api/queue/mine") { turns = t.turns }
             try? await Task.sleep(nanoseconds: 10_000_000_000)
         }
     }
@@ -90,12 +101,13 @@ struct DoctorRow: View {
     let doctor: Doctor
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Initial(name: doctor.name, size: 56, color: doctor.gender == "female" ? Palette.coral : Palette.teal)
+            DoctorAvatar(name: doctor.name, photoUrl: doctor.photoUrl, gender: doctor.gender, size: 60)
             VStack(alignment: .leading, spacing: 4) {
                 Text(doctor.name).font(.headline).foregroundStyle(Palette.ink)
                 Text([L(doctor.specialty), doctor.yearsExperience.map { L("{n} سنة خبرة", ["n": $0]) }].compactMap { $0 }.joined(separator: " · "))
                     .font(.subheadline.weight(.bold)).foregroundStyle(Palette.tealDark)
                 if let bio = doctor.bio, !bio.isEmpty { Text(L(bio)).font(.footnote).foregroundStyle(Palette.body).lineLimit(2) }
+                if let area = doctor.area, !area.isEmpty { Label(area, systemImage: "mappin").font(.caption.weight(.semibold)).foregroundStyle(Palette.body) }
                 HStack {
                     Label(Fmt.hours(days: doctor.hours.days, from: doctor.hours.fromMin, to: doctor.hours.toMin), systemImage: "clock").font(.caption).foregroundStyle(Palette.body).lineLimit(1)
                     Spacer()
@@ -124,6 +136,7 @@ struct DoctorDetailView: View {
     @State private var error = ""
     @State private var done: String?
     @State private var busy = false
+    @State private var askPhone = false
     @Environment(\.dismiss) private var dismiss
 
     var days: [String] { (0..<14).map { Fmt.addDays(Fmt.today, $0) } }
@@ -135,7 +148,7 @@ struct DoctorDetailView: View {
                 if let d = doctor {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .top, spacing: 12) {
-                            Initial(name: d.name, size: 64, color: d.gender == "female" ? Palette.coral : Palette.teal)
+                            DoctorAvatar(name: d.name, photoUrl: d.photoUrl, gender: d.gender, size: 84)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(d.name).font(.title2.weight(.heavy)).foregroundStyle(Palette.ink)
                                 Text(L(d.specialty)).font(.headline).foregroundStyle(Palette.tealDark)
@@ -166,7 +179,11 @@ struct DoctorDetailView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(Fmt.dateAt(day, picked)).font(.headline)
                                 Text(L("سعر الكشف {price} · الدفع بالعيادة", ["price": Fmt.money(d.feeIqd)])).font(.subheadline).foregroundStyle(Palette.body)
-                                ActionButton(title: changing == nil ? L("أكّد الحجز") : L("أكّد تغيير الموعد"), busy: busy) { Task { await book(d, picked) } }
+                                ActionButton(title: changing == nil ? L("أكّد الحجز") : L("أكّد تغيير الموعد"), busy: busy) {
+                                    // Guests confirm with their phone number first; the booking is made right after the code.
+                                    if app.account == nil { askPhone = true } else { Task { await book(d, picked) } }
+                                }
+                                if app.account == nil { Text(L("بعد ما تضغط، نطلب رقم موبايلك ونرسلك رمز حتى نثبت الحجز.")).font(.footnote).foregroundStyle(Palette.body) }
                             }
                             .surface(tint: Palette.teal)
                         }
@@ -179,6 +196,21 @@ struct DoctorDetailView: View {
         .navigationTitle(L("حجز موعد"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .sheet(isPresented: $askPhone) {
+            NavigationStack {
+                LoginView(reason: L("حتى نثبت حجزك ويوصلك تأكيد الدكتور، اكتب رقم موبايلك.")) {
+                    askPhone = false
+                    if let d = doctor, let m = picked {
+                        Task {
+                            try? await Task.sleep(nanoseconds: 400_000_000)
+                            if app.account?.isPatient == true { await book(d, m) }
+                            else { error = L("هالرقم مسجّل كحساب عيادة أو إدارة. الحجز يكون من حساب مريض.") }
+                        }
+                    }
+                }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("إغلاق")) { askPhone = false } } }
+            }
+        }
         .alert(done ?? "", isPresented: Binding(get: { done != nil }, set: { if !$0 { done = nil; dismiss() } })) { Button(L("تم")) {} }
     }
 
@@ -204,7 +236,7 @@ struct DoctorDetailView: View {
             }
             .foregroundStyle(on ? .white : Palette.ink)
             .frame(width: 74, height: 82)
-            .background(on ? Palette.teal : Palette.card.opacity(app.settings.glass ? 0.5 : 1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(on ? Palette.teal : Palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(Fmt.longDate(iso)), \(n)")
@@ -220,7 +252,7 @@ struct DoctorDetailView: View {
                     Button { picked = m } label: {
                         Text(Fmt.time(m)).font(.subheadline.weight(.heavy)).frame(maxWidth: .infinity, minHeight: 46)
                             .foregroundStyle(picked == m ? .white : Palette.ink)
-                            .background(picked == m ? Palette.teal : Palette.card.opacity(app.settings.glass ? 0.55 : 1), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            .background(picked == m ? Palette.teal : Palette.card, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                     }.buttonStyle(.plain)
                 }
             }
@@ -280,8 +312,9 @@ struct TurnCard: View {
             }
             Text(L("يتحدث كل 10 ثواني")).font(.caption).foregroundStyle(.white.opacity(0.75))
         }
-        .surface(tint: inside ? Palette.green : Palette.navy)
-        .background((inside ? Palette.green : Palette.navy).opacity(0.85), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(inside ? Palette.green : Palette.navy, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -294,11 +327,17 @@ struct MyAppointmentsView: View {
     @State private var error = ""
     @State private var cancelOf: Appointment?
 
+    @State private var showLogin = false
+
     var body: some View {
         ZStack {
             AppBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    if app.account == nil {
+                        EmptyStateView(title: L("حجوزاتك تظهر هنا"), sub: L("سجّل دخول برقمك حتى تشوف حجوزاتك وحالتها."), icon: "calendar")
+                        ActionButton(title: L("سجّل دخول برقمك")) { showLogin = true }
+                    } else {
                     if !error.isEmpty { Notice(text: error, tone: .bad) }
                     if let list {
                         let up = list.filter { ["pending", "confirmed"].contains($0.status) && $0.day >= Fmt.today }
@@ -310,13 +349,15 @@ struct MyAppointmentsView: View {
                         ForEach(past) { row($0, active: false) }
                         Notice(text: L("يوصلك إشعار لما العيادة تأكد موعدك أو تغيّره."), tone: .ok)
                     } else { ProgressView().frame(maxWidth: .infinity, minHeight: 160) }
+                    }
                 }
                 .padding(18)
             }
             .refreshable { await load() }
         }
         .navigationTitle(L("مواعيدي"))
-        .task { await load() }
+        .task(id: app.account?.id) { if app.account != nil { await load() } }
+        .navigationDestination(isPresented: $showLogin) { LoginView() }
         .confirmationDialog(L("متأكد تريد تلغي؟"), isPresented: Binding(get: { cancelOf != nil }, set: { if !$0 { cancelOf = nil } }), titleVisibility: .visible) {
             Button(L("نعم، ألغِ الموعد"), role: .destructive) { if let a = cancelOf { Task { await cancel(a) } } }
             Button(L("لا، خلّي الموعد"), role: .cancel) {}
@@ -345,6 +386,7 @@ struct MyAppointmentsView: View {
     }
 
     private func load() async {
+        guard app.account != nil else { return }
         do { let r: Appointments = try await app.api.get("/api/appointments"); list = r.appointments; error = "" }
         catch { self.error = error.localizedDescription; app.handle(error) }
     }
@@ -461,6 +503,11 @@ struct RxCard: View {
 }
 
 // MARK: - Account
+
+struct AccountTab: View {
+    @Environment(AppState.self) private var app
+    var body: some View { if app.account == nil { GuestAccountView() } else { AccountView() } }
+}
 
 struct AccountView: View {
     @Environment(AppState.self) private var app

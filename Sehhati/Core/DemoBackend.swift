@@ -29,22 +29,23 @@ actor DemoBackend: Backend {
     private var seq = 1000
     private var schedule: J = ["workDays": "1111101", "fromMin": 1020, "toMin": 1260, "slotMin": 15, "breaks": [[Int]](), "dailyCap": NSNull(), "paused": false]
     private var closedDays: [J] = []
+    private var photos: [String: Data] = [:]  // doctor id → JPEG set by the admin
 
     init() {
         let now = Date().timeIntervalSince1970 * 1000
-        func doc(_ id: String, _ name: String, _ g: String, _ spec: String, _ years: Int, _ fee: Int, _ bio: String, _ from: Int, _ to: Int) -> J {
+        func doc(_ id: String, _ name: String, _ g: String, _ spec: String, _ years: Int, _ fee: Int, _ bio: String, _ from: Int, _ to: Int, _ area: String) -> J {
             ["id": id, "name": name, "gender": g, "specialty": spec, "bio": bio, "yearsExperience": years, "qualification": NSNull(), "clinicAddress": "بغداد",
-             "feeIqd": fee, "isDemo": true, "verified": false, "status": "active",
+             "feeIqd": fee, "isDemo": true, "verified": false, "status": "active", "area": area, "photoUrl": NSNull(),
              "hours": ["days": [true, true, true, true, true, false, true], "fromMin": from, "toMin": to, "slotMin": 15, "breaks": [[Int]]()],
-             "branches": [["id": "cl_\(id)", "name": "عيادة \(name.replacingOccurrences(of: "د. ", with: ""))", "city": "بغداد", "area": "المنصور", "address": "شارع 14 رمضان", "phone": NSNull(), "active": true]]]
+             "branches": [["id": "cl_\(id)", "name": "عيادة \(name.replacingOccurrences(of: "د. ", with: ""))", "city": "بغداد", "area": area, "address": "شارع رئيسي", "phone": NSNull(), "active": true]]]
         }
         doctors = [
-            doc("d1", "د. علي حسن", "male", "باطنية", 12, 25000, "أمراض الجهاز الهضمي والسكر والضغط.", 1020, 1260),
-            doc("d2", "د. سارة كاظم", "female", "نسائية", 9, 30000, "متابعة الحمل وأمراض النساء.", 960, 1200),
-            doc("d3", "د. مصطفى جبار", "male", "أطفال", 15, 25000, "طب الأطفال وحديثي الولادة.", 1020, 1260),
-            doc("d4", "د. زينب عادل", "female", "أسنان", 7, 20000, "حشوات وتقويم وتنظيف.", 900, 1200),
-            doc("d5", "د. حيدر كريم", "male", "عظام", 11, 35000, "الكسور وآلام المفاصل والظهر.", 1080, 1260),
-            doc("d6", "د. نور الهدى سالم", "female", "جلدية", 8, 30000, "الأمراض الجلدية والحساسية.", 1020, 1200),
+            doc("d1", "د. علي حسن", "male", "باطنية", 12, 25000, "أمراض الجهاز الهضمي والسكر والضغط.", 1020, 1260, "المنصور"),
+            doc("d2", "د. سارة كاظم", "female", "نسائية", 9, 30000, "متابعة الحمل وأمراض النساء.", 960, 1200, "الكرادة"),
+            doc("d3", "د. مصطفى جبار", "male", "أطفال", 15, 25000, "طب الأطفال وحديثي الولادة.", 1020, 1260, "زيونة"),
+            doc("d4", "د. زينب عادل", "female", "أسنان", 7, 20000, "حشوات وتقويم وتنظيف.", 900, 1200, "المنصور"),
+            doc("d5", "د. حيدر كريم", "male", "عظام", 11, 35000, "الكسور وآلام المفاصل والظهر.", 1080, 1260, "الأعظمية"),
+            doc("d6", "د. نور الهدى سالم", "female", "جلدية", 8, 30000, "الأمراض الجلدية والحساسية.", 1020, 1200, "الكرادة"),
         ]
         users["+9647700000000"] = ["id": "u_owner", "phone": "+9647700000000", "role": "super_admin", "fullName": "مالك المنصة (تجريبي)",
                                    "admin": ["perms": ["doctors", "approvals", "patients", "analytics", "finance", "security", "audit", "admins"], "roleName": "مالك المنصة"]]
@@ -163,11 +164,19 @@ actor DemoBackend: Backend {
         case ("GET", "doctors", ""):
             let q = (qs["q"] ?? "").trimmingCharacters(in: .whitespaces)
             let sp = qs["specialty"] ?? ""
-            let list = doctors.filter { d in
-                (d["status"] as? String) == "active" && (sp.isEmpty || sp == "الكل" || (d["specialty"] as? String) == sp)
+            let area = qs["area"] ?? ""
+            let active = doctors.filter { ($0["status"] as? String) == "active" }
+            let list = active.filter { d in
+                (sp.isEmpty || sp == "الكل" || (d["specialty"] as? String) == sp)
+                    && (area.isEmpty || area == "الكل" || (d["area"] as? String) == area || area == "بغداد")
                     && (q.isEmpty || ((d["name"] as? String) ?? "").contains(q) || ((d["specialty"] as? String) ?? "").contains(q))
             }
-            return try out(["doctors": list, "specialties": Array(Set(doctors.compactMap { $0["specialty"] as? String })).sorted()])
+            return try out(["doctors": list, "specialties": Array(Set(active.compactMap { $0["specialty"] as? String })).sorted(),
+                            "areas": Array(Set(active.compactMap { $0["area"] as? String })).sorted()])
+        case ("GET", "doctors", let id) where seg(3) == "photo":
+            let isAdmin = ["admin", "super_admin"].contains(me?["role"] as? String ?? "")
+            guard let data = photos[id], isAdmin || doctors.contains(where: { ($0["id"] as? String) == id && ($0["status"] as? String) == "active" }) else { throw fail(404, "no_photo", "ماكو صورة") }
+            return data
         case ("GET", "doctors", let id):
             guard let d = doctors.first(where: { ($0["id"] as? String) == id && ($0["status"] as? String) == "active" }) else { throw fail(404, "no_doctor", "هالدكتور مو موجود أو مو متاح هسه") }
             if seg(3) == "slots" {
@@ -285,6 +294,22 @@ actor DemoBackend: Backend {
                 .sorted { (($0["day"] as? String ?? ""), ($0["startMin"] as? Int ?? 0)) < (($1["day"] as? String ?? ""), ($1["startMin"] as? Int ?? 0)) }
             let mapped: [J] = list.map(apptView)
             return try out(["appointments": mapped])
+        case ("POST", "doctor", "appointments") where seg(3).isEmpty:
+            let did = try doctorFor(); try needPerm("appointments")
+            guard let cp = cpatients.first(where: { ($0["id"] as? String) == (b["patientId"] as? String) }) else { throw fail(404, "no_patient", "المريض مو موجود بسجل العيادة") }
+            let day = b["day"] as? String ?? "", min = b["startMin"] as? Int ?? -1
+            guard day >= Fmt.today, day != Fmt.today || min > Fmt.nowMin() else { throw fail(422, "bad_slot", "هالوقت فات") }
+            if appts.contains(where: { ($0["doctorId"] as? String) == did && ($0["day"] as? String) == day && ($0["startMin"] as? Int) == min && ["pending", "confirmed"].contains($0["status"] as? String ?? "") }) {
+                throw fail(409, "slot_taken", "هالوقت محجوز. اختار وقت ثاني")
+            }
+            if appts.contains(where: { ($0["clinicPatientId"] as? String) == (cp["id"] as? String) && ($0["day"] as? String) == day && ["pending", "confirmed"].contains($0["status"] as? String ?? "") }) {
+                throw fail(409, "same_day", "هالمريض عنده موعد بنفس اليوم")
+            }
+            let a: J = ["id": next("ap"), "doctorId": did, "day": day, "startMin": min, "status": "confirmed", "source": b["source"] ?? "phone", "reason": b["reason"] ?? "",
+                        "patientName": cp["fullName"] ?? "", "patientPhone": cp["phone"] ?? NSNull(), "clinicPatientId": cp["id"] ?? "", "branch": NSNull(), "movedFrom": NSNull(), "createdAt": now]
+            appts.append(a)
+            addAudit(actor(), "appointment.create.clinic", a["id"] as? String ?? "")
+            return try out(["appointment": apptView(a)])
         case ("POST", "doctor", "appointments"):
             _ = try doctorFor()
             guard let i = appts.firstIndex(where: { ($0["id"] as? String) == seg(3) }) else { throw fail(404, "no_appt", "الموعد مو موجود") }
@@ -461,9 +486,22 @@ actor DemoBackend: Backend {
         case ("GET", "admin", "doctors"):
             try admin()
             if !seg(3).isEmpty, seg(4) == "documents" { return try out(["documents": seg(3) == "d1" ? docs : [J]()]) }
-            let rows: [J] = doctors.map { ["id": $0["id"] ?? "", "name": $0["name"] ?? "", "specialty": $0["specialty"] ?? "", "status": $0["status"] ?? "", "verified": false, "isDemo": true, "phone": $0["id"] as? String == "d1" ? "+9647701234567" : NSNull()] }
+            let rows: [J] = doctors.map { ["id": $0["id"] ?? "", "name": $0["name"] ?? "", "specialty": $0["specialty"] ?? "", "status": $0["status"] ?? "", "verified": false, "isDemo": true, "phone": $0["id"] as? String == "d1" ? "+9647701234567" : NSNull(), "photoUrl": $0["photoUrl"] ?? NSNull()] }
             var counts: J = [:]; for r in rows { let s = r["status"] as? String ?? ""; counts[s] = (counts[s] as? Int ?? 0) + 1 }
             return try out(["doctors": rows, "counts": counts])
+        case ("PUT", "admin", "doctors") where seg(4) == "photo", ("DELETE", "admin", "doctors") where seg(4) == "photo":
+            try admin()
+            guard let i = doctors.firstIndex(where: { ($0["id"] as? String) == seg(3) }) else { throw fail(404, "no_doctor", "الطبيب مو موجود") }
+            if method == "DELETE" { photos[seg(3)] = nil; doctors[i]["photoUrl"] = NSNull(); addAudit(actor(), "admin.doctor.photo.delete", seg(3)); return try out(["photoUrl": NSNull()]) }
+            let raw = b["photo"] as? String ?? ""
+            guard raw.hasPrefix("data:image/jpeg;base64,") || raw.hasPrefix("data:image/png;base64,"), let comma = raw.firstIndex(of: ","),
+                  let data = Data(base64Encoded: String(raw[raw.index(after: comma)...])), data.count > 2_000 else { throw fail(415, "bad_photo", "اختار صورة بصيغة JPG أو PNG") }
+            guard data.count <= 600_000 else { throw fail(413, "photo_too_large", "الصورة كبيرة. اختار صورة أصغر") }
+            photos[seg(3)] = data
+            let url = "/api/doctors/\(seg(3))/photo?v=\(Int(now))"
+            doctors[i]["photoUrl"] = url
+            addAudit(actor(), "admin.doctor.photo.set", seg(3))
+            return try out(["photoUrl": url])
         case ("POST", "admin", "doctors"):
             try admin()
             if seg(3).isEmpty {

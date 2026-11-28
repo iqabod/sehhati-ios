@@ -39,73 +39,38 @@ enum Palette {
 
 // MARK: - Background
 
-/// Behind every screen. In Glass mode a soft colour field shows through the glass.
+/// Behind every screen: the plain app background, like the Android app.
 struct AppBackground: View {
-    @Environment(AppState.self) private var app
     var tint: Color = Palette.teal
-    var body: some View {
-        ZStack {
-            Palette.bg
-            if app.settings.glass {
-                GeometryReader { g in
-                    ZStack {
-                        Circle().fill(tint.opacity(0.55)).frame(width: g.size.width * 0.9).blur(radius: 70)
-                            .offset(x: -g.size.width * 0.35, y: -g.size.height * 0.32)
-                        Circle().fill(Palette.navy.opacity(0.45)).frame(width: g.size.width * 0.8).blur(radius: 80)
-                            .offset(x: g.size.width * 0.4, y: g.size.height * 0.05)
-                        Circle().fill(Palette.coral.opacity(0.30)).frame(width: g.size.width * 0.6).blur(radius: 80)
-                            .offset(x: -g.size.width * 0.2, y: g.size.height * 0.4)
-                    }
-                    .frame(width: g.size.width, height: g.size.height)
-                }
-            }
-        }
-        .ignoresSafeArea()
-    }
+    var body: some View { Palette.bg.ignoresSafeArea() }
 }
 
-// MARK: - Glass
+// MARK: - Card
 
-/// Card surface: Liquid Glass on iOS 26 in Glass mode, frosted material on earlier versions,
-/// and a plain card when Glass mode is off.
+/// Plain white card with a soft shadow.
 struct Surface: ViewModifier {
-    @Environment(AppState.self) private var app
-    var radius: CGFloat = 22
+    var radius: CGFloat = 20
     var tint: Color? = nil
     var padding: CGFloat = 14
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        if app.settings.glass {
-            if #available(iOS 26.0, *) {
-                content.padding(padding)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(tint.map { Glass.regular.tint($0.opacity(0.35)) } ?? Glass.regular, in: shape)
-            } else {
-                content.padding(padding)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.ultraThinMaterial, in: shape)
-                    .background(tint.map { $0.opacity(0.18) } ?? Color.clear, in: shape)
-                    .overlay(shape.stroke(Color.white.opacity(0.28), lineWidth: 1))
-            }
-        } else {
-            content.padding(padding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(tint ?? Palette.card, in: shape)
-                .shadow(color: Palette.ink.opacity(0.07), radius: 12, y: 5)
-        }
+        content.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(tint.map { $0.opacity(0.10) } ?? Palette.card, in: shape)
+            .overlay(shape.stroke(tint.map { $0.opacity(0.35) } ?? Palette.border, lineWidth: 1))
+            .shadow(color: Palette.ink.opacity(0.05), radius: 8, y: 3)
     }
 }
 
 extension View {
-    func surface(radius: CGFloat = 22, tint: Color? = nil, padding: CGFloat = 14) -> some View {
+    func surface(radius: CGFloat = 20, tint: Color? = nil, padding: CGFloat = 14) -> some View {
         modifier(Surface(radius: radius, tint: tint, padding: padding))
     }
 }
 
-/// Main action button. Glass prominent on iOS 26 in Glass mode.
+/// Main action button: solid colour, or outlined.
 struct ActionButton: View {
-    @Environment(AppState.self) private var app
     let title: String
     var color: Color = Palette.teal
     var outline = false
@@ -115,29 +80,19 @@ struct ActionButton: View {
     let action: () -> Void
 
     var body: some View {
-        let label = HStack(spacing: 8) {
-            if busy { ProgressView().tint(outline ? color : .white) }
-            Text(title).font(small ? .subheadline.weight(.bold) : .headline.weight(.bold)).lineLimit(2).multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity, minHeight: small ? 40 : 48)
-
-        Group {
-            if app.settings.glass, #available(iOS 26.0, *) {
-                if outline {
-                    Button(action: action) { label.foregroundStyle(color) }.buttonStyle(.glass)
-                } else {
-                    Button(action: action) { label }.buttonStyle(.glassProminent).tint(color)
-                }
-            } else {
-                Button(action: action) {
-                    label.foregroundStyle(outline ? color : .white)
-                        .padding(.horizontal, 12)
-                        .background(outline ? Color.clear : color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(outline ? color : .clear, lineWidth: 1.5))
-                }
-                .buttonStyle(.plain)
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if busy { ProgressView().tint(outline ? color : .white) }
+                Text(title).font(small ? .subheadline.weight(.bold) : .headline.weight(.bold)).lineLimit(2).multilineTextAlignment(.center)
             }
+            .frame(maxWidth: .infinity, minHeight: small ? 40 : 50)
+            .foregroundStyle(outline ? color : .white)
+            .padding(.horizontal, 12)
+            .background(outline ? Palette.card : color, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(outline ? color : .clear, lineWidth: 1.5))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .disabled(disabled || busy)
         .opacity(disabled ? 0.45 : 1)
     }
@@ -157,7 +112,6 @@ struct Pill: View {
 
 /// Choice chip (specialty, source, category…).
 struct Chip: View {
-    @Environment(AppState.self) private var app
     let text: String
     let on: Bool
     var color: Color = Palette.teal
@@ -167,7 +121,7 @@ struct Chip: View {
             Text(text).font(.subheadline.weight(.bold))
                 .foregroundStyle(on ? Color.white : Palette.body)
                 .padding(.horizontal, 14).frame(minHeight: 40)
-                .background(on ? color : (app.settings.glass ? Color.white.opacity(0.18) : Palette.card), in: Capsule())
+                .background(on ? color : Palette.card, in: Capsule())
                 .overlay(Capsule().stroke(on ? Color.clear : Palette.border, lineWidth: 1))
         }
         .buttonStyle(.plain)

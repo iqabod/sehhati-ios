@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Language, appearance, Glass mode, text size, Easy mode, and which server to use.
+/// Language, appearance, text size, Easy mode, and which server to use.
 struct SettingsView: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -17,12 +17,6 @@ struct SettingsView: View {
                 Picker(L("المظهر"), selection: $app.settings.theme) {
                     Text(L("مثل الجهاز")).tag("system"); Text(L("فاتح")).tag("light"); Text(L("داكن")).tag("dark")
                 }.pickerStyle(.segmented)
-                Toggle(isOn: $app.settings.glass) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("وضع الزجاج (Glass)")).font(.body.weight(.bold))
-                        Text(glassNote).font(.footnote).foregroundStyle(Palette.body)
-                    }
-                }
             }
             Section(L("القراءة")) {
                 Picker(L("حجم الخط"), selection: $app.settings.textSize) { Text(L("عادي")).tag(0); Text(L("كبير")).tag(1); Text(L("أكبر")).tag(2) }
@@ -57,8 +51,4 @@ struct SettingsView: View {
         .onAppear { server = app.settings.serverURL }
     }
 
-    private var glassNote: String {
-        if #available(iOS 26.0, *) { return L("زجاج iOS الجديد (Liquid Glass) للبطاقات والأزرار.") }
-        return L("زجاج شفاف. الزجاج الكامل (Liquid Glass) يحتاج iOS 26.")
-    }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// Platform admin. Each tab follows the admin's role; the server refuses anything the role does not open.
 struct AdminTabs: View {
@@ -102,6 +103,7 @@ struct AdminDoctorsView: View {
                     ForEach((list?.doctors ?? []).filter { filter == "all" || $0.status == filter }) { d in
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
+                                DoctorAvatar(name: d.name, photoUrl: d.photoUrl, size: 48)
                                 VStack(alignment: .leading) { Text(d.name).font(.headline); Text(d.specialty).font(.subheadline).foregroundStyle(Palette.tealDark) }
                                 Spacer()
                                 let st = doctorStatus[d.status] ?? (d.status, Palette.navyLight, Palette.body)
@@ -113,7 +115,7 @@ struct AdminDoctorsView: View {
                                 if d.verified { Pill(text: "موثّق") }
                             }
                             HStack(spacing: 8) {
-                                NavigationLink { AdminDoctorDocsView(doctor: d) } label: { Text("الوثائق").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                                NavigationLink { AdminDoctorDocsView(doctor: d) { await load() } } label: { Text("الصورة والوثائق").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
                                 if d.status == "pending" || d.status == "suspended" { Button { Task { await set(d, "active", "") } } label: { Text(d.status == "pending" ? "وافق" : "رجّعه").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).tint(Palette.green) }
                                 if d.status == "active" { Button(role: .destructive) { note = ""; action = (d, "suspended") } label: { Text("أوقف").frame(maxWidth: .infinity) }.buttonStyle(.bordered) }
                                 if d.status != "archived" { Button { note = ""; action = (d, "archived") } label: { Text("أرشف").frame(maxWidth: .infinity) }.buttonStyle(.bordered) }
@@ -148,12 +150,30 @@ struct AdminDoctorsView: View {
 struct AdminDoctorDocsView: View {
     @Environment(AppState.self) private var app
     let doctor: AdminDoctor
+    var changed: () async -> Void = {}
     @State private var docs: [DoctorDoc] = []
     @State private var note = ""
     @State private var error = ""
+    @State private var msg = ""
     @State private var preview: UIImage?
+    @State private var photoUrl: String?
+    @State private var photoItem: PhotosPickerItem?
+    @State private var busy = false
     var body: some View {
         Form {
+            if app.account?.adminCan("doctors") == true {
+                Section(header: Text("صورة الطبيب"), footer: Text("الصورة تظهر للمرضى بقائمة الأطباء وصفحة الطبيب بعد الموافقة عليه. استخدم صورة حقيقية للطبيب نفسه وبموافقته.")) {
+                    HStack(spacing: 14) {
+                        DoctorAvatar(name: doctor.name, photoUrl: photoUrl, size: 84)
+                        VStack(alignment: .leading, spacing: 8) {
+                            PhotosPicker(selection: $photoItem, matching: .images) { Label(photoUrl == nil ? "أضف صورة" : "غيّر الصورة", systemImage: "photo") }.disabled(busy)
+                            if photoUrl != nil { Button("شيل الصورة", role: .destructive) { Task { await removePhoto() } }.disabled(busy) }
+                            if busy { ProgressView() }
+                        }
+                    }
+                    if !msg.isEmpty { Text(msg).foregroundStyle(Palette.green) }
+                }
+            }
             if !error.isEmpty { Section { Text(error).foregroundStyle(Palette.red) } }
             if docs.isEmpty { Section { Text("الطبيب ما رفع وثائق بعد.").foregroundStyle(Palette.body) } }
             ForEach(docs) { d in
@@ -170,7 +190,8 @@ struct AdminDoctorDocsView: View {
             }
         }
         .navigationTitle(doctor.name)
-        .task { await load() }
+        .task { photoUrl = doctor.photoUrl; await load() }
+        .onChange(of: photoItem) { _, it in if let it { Task { await setPhoto(it) } } }
         .sheet(item: Binding(get: { preview.map { Shown(image: $0) } }, set: { if $0 == nil { preview = nil } })) { s in
             NavigationStack { Image(uiImage: s.image).resizable().scaledToFit().toolbar { Button("إغلاق") { preview = nil } } }
         }
@@ -178,6 +199,18 @@ struct AdminDoctorDocsView: View {
     struct Shown: Identifiable { let image: UIImage; var id: ObjectIdentifier { ObjectIdentifier(image) } }
     private func load() async {
         do { let r: Docs = try await app.api.get("/api/admin/doctors/\(API.enc(doctor.id))/documents"); docs = r.documents } catch { self.error = error.localizedDescription }
+    }
+    private func setPhoto(_ it: PhotosPickerItem) async {
+        busy = true; error = ""; msg = ""; defer { busy = false; photoItem = nil }
+        guard let data = try? await it.loadTransferable(type: Data.self), let url = ImageTools.jpegDataURL(data, maxSide: 800) else { error = "ما گدرنا نجهّز الصورة، اختار صورة ثانية"; return }
+        struct R: Decodable { let photoUrl: String? }
+        do { let r: R = try await app.api.call("PUT", "/api/admin/doctors/\(API.enc(doctor.id))/photo", ["photo": url]); photoUrl = r.photoUrl; msg = "انحفظت الصورة"; await changed() }
+        catch { self.error = error.localizedDescription }
+    }
+    private func removePhoto() async {
+        busy = true; error = ""; msg = ""; defer { busy = false }
+        do { let _: OK = try await app.api.call("DELETE", "/api/admin/doctors/\(API.enc(doctor.id))/photo"); photoUrl = nil; msg = "انشالت الصورة"; await changed() }
+        catch { self.error = error.localizedDescription }
     }
     private func show(_ d: DoctorDoc) async {
         do { let data = try await app.api.raw("/api/admin/documents/\(API.enc(d.id))"); preview = UIImage(data: data); if preview == nil { error = "ما گدرنا نفتح الصورة" } }
