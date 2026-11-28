@@ -1,0 +1,8 @@
+Sehhati.xcodeproj/
+build/
+build-sim/
+DerivedData/
+*.ipa
+Payload/
+.DS_Store
+xcuserdata/
