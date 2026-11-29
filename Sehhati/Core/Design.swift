@@ -25,7 +25,7 @@ enum Palette {
     static let ink = Color(light: 0x0F2A3D, dark: 0xE9EFF5)
     static let body = Color(light: 0x3E5466, dark: 0xB9C6D3)
     static let faint = Color(light: 0x5E7387, dark: 0x93A3B3)
-    static let bg = Color(light: 0xF4F8FA, dark: 0x0D141D)
+    static let bg = Color(light: 0xFFFFFF, dark: 0x0D141D)
     static let card = Color(light: 0xFFFFFF, dark: 0x16202C)
     static let border = Color(light: 0xE1E8ED, dark: 0x2A3848)
     static let green = Color(light: 0x15803D, dark: 0x2DBB68)

@@ -15,11 +15,6 @@ struct SettingsView: View {
                 if app.account?.isPatient == false { Text(L("صفحات العيادة والإدارة تبقى بالعربي.")).font(.footnote).foregroundStyle(Palette.body) }
             }
             }
-            Section(L("المظهر")) {
-                Picker(L("المظهر"), selection: $app.settings.theme) {
-                    Text(L("مثل الجهاز")).tag("system"); Text(L("فاتح")).tag("light"); Text(L("داكن")).tag("dark")
-                }.pickerStyle(.segmented)
-            }
             Section(L("القراءة")) {
                 Picker(L("حجم الخط"), selection: $app.settings.textSize) { Text(L("عادي")).tag(0); Text(L("كبير")).tag(1); Text(L("أكبر")).tag(2) }
                 Toggle(isOn: $app.settings.easy) {

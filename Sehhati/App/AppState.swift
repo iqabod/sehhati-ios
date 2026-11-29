@@ -4,7 +4,7 @@ import Observation
 
 struct Settings: Codable, Equatable {
     var lang: String = "ar"          // ar | en (patient screens)
-    var theme: String = "system"     // system | light | dark
+    var theme: String = "light"      // kept for saved settings; the apps are light only
     var textSize: Int = 0            // 0 normal, 1 large, 2 larger
     var easy: Bool = false           // older users: bigger everything
     var serverURL: String = ""       // empty = trial mode on this phone
@@ -45,7 +45,8 @@ final class AppState {
         else if let u = URL(string: settings.serverURL.trimmingCharacters(in: .whitespaces)) { api.backend = RemoteBackend(base: u); api.baseURL = u }
     }
 
-    var colorScheme: ColorScheme? { settings.theme == "dark" ? .dark : settings.theme == "light" ? .light : nil }
+    /// Always light, with white backgrounds (no dark mode).
+    var colorScheme: ColorScheme? { .light }
     var layoutDirection: LayoutDirection { L10n.lang == .en ? .leftToRight : .rightToLeft }
     var typeSize: DynamicTypeSize { settings.easy ? .xxxLarge : [.large, .xLarge, .xxLarge][min(max(settings.textSize, 0), 2)] }
 
