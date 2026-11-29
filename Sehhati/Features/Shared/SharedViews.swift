@@ -40,6 +40,7 @@ struct NotificationsView: View {
             }
         }
         .navigationTitle(L("الإشعارات"))
+        .onAppear { app.clearBadge() }
         .onDisappear { Task { let _: OK? = try? await app.api.post("/api/notifications/read") } }
     }
 }

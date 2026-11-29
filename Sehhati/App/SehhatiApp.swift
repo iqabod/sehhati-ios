@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct SehhatiApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var push
     @State private var app = AppState()
 
     var body: some Scene {
@@ -34,6 +35,7 @@ struct RootView: View {
         }
         .id(key)
         .task { await app.restore() }
+        .modifier(OpenNotificationsOnTap())
     }
 }
 #else
@@ -54,6 +56,19 @@ struct RootView: View {
         }
         .id(key)
         .task { await app.restore() }
+        .modifier(OpenNotificationsOnTap())
     }
 }
 #endif
+
+/// Tapping a push opens the notifications list on top of whatever is on screen.
+struct OpenNotificationsOnTap: ViewModifier {
+    @Environment(AppState.self) private var app
+    @State private var show = false
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .openNotifications)) { _ in if app.account != nil { show = true } }
+            .sheet(isPresented: $show) { NavigationStack { NotificationsView() } }
+    }
+}

@@ -59,7 +59,7 @@ final class AppState {
         do {
             let s: SessionCheck = try await api.get("/api/session")
             // A session saved by an older version for an account this app is not for is dropped.
-            if AppState.fits(s.user) { account = s.user } else { Keychain.set(nil) }
+            if AppState.fits(s.user) { account = s.user; enablePush() } else { Keychain.set(nil) }
         } catch let e as APIError where e.status == 401 || e.code == "wrong_platform" {
             Keychain.set(nil)
         } catch {
@@ -75,9 +75,11 @@ final class AppState {
         if let token { Keychain.set(token) }
         account = user
         apply()
+        enablePush()
     }
 
     func logout() async {
+        await dropPushToken()
         let _: OK? = try? await api.post("/api/auth/logout")
         Keychain.set(nil)
         await demo.signOut()
