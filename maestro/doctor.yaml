@@ -1,0 +1,101 @@
+# «صحتي للأطباء», trial mode: a patient number is refused, the doctor signs in, answers a request,
+# adds a walk-in, calls him in, finishes, opens the patient file, records money, opens the TV screen,
+# signs out; then reception signs in and sees no medical record actions.
+appId: iq.sehhati.doctor
+name: doctor journey
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: "صحتي للأطباء"
+    timeout: 30000
+- takeScreenshot: shots/d01-welcome
+- tapOn: "تسجيل الدخول"
+- tapOn: "رقم الموبايل"
+- inputText: "07712345678"
+- tapOn: "أرسل رمز التحقق"
+- tapOn: "اكتب رمز التحقق"
+- inputText: "123456"
+- extendedWaitUntil:
+    notVisible: "طلبات تحتاج ردك.*"
+    timeout: 4000
+- takeScreenshot: shots/d02-patient-number-refused
+- tapOn: "غيّر الرقم"
+- tapOn: "رقم الموبايل"
+- eraseText: 15
+- inputText: "07701234567"
+- tapOn: "أرسل رمز التحقق"
+- tapOn: "اكتب رمز التحقق"
+- inputText: "123456"
+- extendedWaitUntil:
+    visible: "طلبات تحتاج ردك.*"
+    timeout: 10000
+- takeScreenshot: shots/d03-today
+- tapOn:
+    text: "قبول"
+    optional: true
+# a walk-in patient
+- tapOn: "+ إضافة مريض مباشر"
+- tapOn: "+ مريض جديد"
+- tapOn: "اسم المريض"
+- inputText: "Walk In Test"
+- tapOn: "سجّل المريض"
+- extendedWaitUntil:
+    visible: "أضفه لقائمة الانتظار"
+    timeout: 8000
+- tapOn: "أضفه لقائمة الانتظار"
+- extendedWaitUntil:
+    visible: ".*انضاف.*"
+    timeout: 8000
+- takeScreenshot: shots/d04-walk-in-added
+- scrollUntilVisible:
+    element: "نادِ التالي.*"
+- tapOn: "نادِ التالي.*"
+- extendedWaitUntil:
+    visible: "خلصت المعاينة"
+    timeout: 8000
+- takeScreenshot: shots/d05-in-consultation
+- tapOn: "خلصت المعاينة"
+# patients and the file
+- tapOn: "المرضى"
+- extendedWaitUntil:
+    visible: "Walk In Test"
+    timeout: 8000
+- tapOn: "Walk In Test"
+- takeScreenshot: shots/d06-patient-file
+- back
+# money
+- tapOn: "الحسابات"
+- tapOn: "+ وارد"
+- tapOn: "احفظ"
+- takeScreenshot: shots/d07-ledger
+# more: TV screen, sign out
+- tapOn: "المزيد"
+- tapOn: "شاشة الانتظار"
+- takeScreenshot: shots/d08-tv-screen
+- back
+- scrollUntilVisible:
+    element: "تسجيل خروج"
+- tapOn: "تسجيل خروج"
+- extendedWaitUntil:
+    visible: "تسجيل الدخول"
+    timeout: 8000
+# reception
+- tapOn: "تسجيل الدخول"
+- tapOn: "رقم الموبايل"
+- inputText: "07801112222"
+- tapOn: "أرسل رمز التحقق"
+- tapOn: "اكتب رمز التحقق"
+- inputText: "123456"
+- extendedWaitUntil:
+    visible: "اليوم"
+    timeout: 10000
+- takeScreenshot: shots/d09-reception
+- tapOn: "المرضى"
+- tapOn:
+    text: "Walk In Test"
+    optional: true
+- assertNotVisible: "+ وصفة"
+- assertNotVisible: "+ ملاحظة"
+- takeScreenshot: shots/d10-reception-no-record

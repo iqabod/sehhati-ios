@@ -1,0 +1,123 @@
+# «صحتي» (patients), trial mode: browse as a guest, filter, open a doctor, book with phone + code,
+# wrong code, new profile, see the booking, change it, cancel it, edit the name, sign out.
+appId: iq.sehhati.app
+name: patient journey
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: "الأطباء المتاحين"
+    timeout: 30000
+- takeScreenshot: shots/p01-home-guest
+# filter by specialty, then search with no result
+- tapOn: "باطنية"
+- assertVisible: "د. علي حسن"
+- tapOn: "الكل"
+- tapOn: "اسم الدكتور أو الاختصاص"
+- inputText: "zzzz"
+- extendedWaitUntil:
+    visible: "ماكو أطباء بهالبحث"
+    timeout: 5000
+- takeScreenshot: shots/p02-search-empty
+- eraseText: 10
+- hideKeyboard
+# open a doctor and pick the first free time
+- tapOn: "د. علي حسن"
+- extendedWaitUntil:
+    visible: "١. اختار اليوم"
+    timeout: 10000
+- takeScreenshot: shots/p03-doctor
+- scrollUntilVisible:
+    element: "\\d{1,2}:\\d{2} [صم]"
+- tapOn:
+    text: "\\d{1,2}:\\d{2} [صم]"
+    index: 0
+- scrollUntilVisible:
+    element: "أكّد الحجز"
+- tapOn: "أكّد الحجز"
+# guest: phone number and code
+- extendedWaitUntil:
+    visible: "رقم الموبايل"
+    timeout: 8000
+- tapOn: "رقم الموبايل"
+- inputText: "07712345678"
+- tapOn: "أرسل رمز التحقق"
+- extendedWaitUntil:
+    visible: "اكتب رمز التحقق"
+    timeout: 8000
+- tapOn: "اكتب رمز التحقق"
+- inputText: "111111"
+- extendedWaitUntil:
+    visible: ".*الرمز غلط.*"
+    timeout: 8000
+- takeScreenshot: shots/p04-wrong-code
+- tapOn: "اكتب رمز التحقق"
+- inputText: "123456"
+- extendedWaitUntil:
+    visible: "أكمل بياناتك"
+    timeout: 8000
+- tapOn: "الاسم الكامل"
+- inputText: "Zainab Ali"
+- hideKeyboard
+- takeScreenshot: shots/p05-profile
+- tapOn: "إنشاء الحساب"
+- extendedWaitUntil:
+    visible: ".*العيادة راح تأكده.*"
+    timeout: 10000
+- takeScreenshot: shots/p06-booked
+- tapOn: "تم"
+# my appointments
+- tapOn: "مواعيدي"
+- extendedWaitUntil:
+    visible: "د. علي حسن"
+    timeout: 8000
+- takeScreenshot: shots/p07-appointments
+# change the time
+- tapOn: "غيّر الوقت"
+- extendedWaitUntil:
+    visible: ".*اختار الوقت الجديد.*"
+    timeout: 8000
+- scrollUntilVisible:
+    element: "\\d{1,2}:\\d{2} [صم]"
+- tapOn:
+    text: "\\d{1,2}:\\d{2} [صم]"
+    index: 1
+- scrollUntilVisible:
+    element: "أكّد تغيير الموعد"
+- tapOn: "أكّد تغيير الموعد"
+- extendedWaitUntil:
+    visible: "انرسل طلب تغيير الموعد"
+    timeout: 8000
+- tapOn: "تم"
+# cancel it
+- extendedWaitUntil:
+    visible: "إلغاء الطلب|إلغاء الموعد"
+    timeout: 8000
+- tapOn: "إلغاء الطلب|إلغاء الموعد"
+- tapOn: "نعم، ألغِ الموعد"
+- takeScreenshot: shots/p08-cancelled
+# account: change the name, sign out
+- tapOn: "حسابي"
+- extendedWaitUntil:
+    visible: "Zainab Ali"
+    timeout: 8000
+- tapOn: "الاسم"
+- eraseText: 20
+- inputText: "Zainab Ali Hasan"
+- hideKeyboard
+- tapOn: "حفظ"
+- takeScreenshot: shots/p09-account
+- scrollUntilVisible:
+    element: "تسجيل خروج"
+- tapOn: "تسجيل خروج"
+- extendedWaitUntil:
+    visible: "سجّل دخول برقمك"
+    timeout: 8000
+- takeScreenshot: shots/p10-signed-out
+# reopen the app: still works, still a guest
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "الأطباء المتاحين"
+    timeout: 20000

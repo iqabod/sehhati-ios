@@ -239,7 +239,8 @@ struct DoctorDetailView: View {
                 Text(n > 0 ? L("{n} فارغ", ["n": n]) : L("ماكو")).font(.caption2.weight(.bold)).foregroundStyle(on ? .white : (n > 0 ? Palette.green : Palette.faint))
             }
             .foregroundStyle(on ? .white : Palette.ink)
-            .frame(width: 74, height: 82)
+            .padding(.vertical, 6).padding(.horizontal, 4)
+            .frame(minWidth: 74, minHeight: 82)
             .background(on ? Palette.teal : Palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
