@@ -24,7 +24,7 @@ struct DoctorsView: View {
     var body: some View {
         ZStack {
             AppBackground()
-            ScrollView {
+            ReadableScroll {
                 VStack(alignment: .leading, spacing: 14) {
                     header
                     ForEach(turns) { TurnCard(turn: $0) }
@@ -48,8 +48,10 @@ struct DoctorsView: View {
                     if !error.isEmpty { Notice(text: error, tone: .bad) }
                     if let list {
                         if list.doctors.isEmpty { EmptyStateView(title: L("ماكو أطباء بهالبحث"), icon: "magnifyingglass") }
-                        ForEach(list.doctors) { d in
-                            NavigationLink(value: d) { DoctorRow(doctor: d) }.buttonStyle(.plain)
+                        AdaptiveColumns {
+                            ForEach(list.doctors) { d in
+                                NavigationLink(value: d) { DoctorRow(doctor: d) }.buttonStyle(.plain)
+                            }
                         }
                     } else { ProgressView().frame(maxWidth: .infinity, minHeight: 120) }
                 }
@@ -108,10 +110,12 @@ struct DoctorRow: View {
                     .font(.subheadline.weight(.bold)).foregroundStyle(Palette.tealDark)
                 if let bio = doctor.bio, !bio.isEmpty { Text(L(bio)).font(.footnote).foregroundStyle(Palette.body).lineLimit(2) }
                 if let area = doctor.area, !area.isEmpty { Label(area, systemImage: "mappin").font(.caption.weight(.semibold)).foregroundStyle(Palette.body) }
-                HStack {
-                    Label(Fmt.hours(days: doctor.hours.days, from: doctor.hours.fromMin, to: doctor.hours.toMin), systemImage: "clock").font(.caption).foregroundStyle(Palette.body).lineLimit(1)
-                    Spacer()
-                    Text(Fmt.money(doctor.feeIqd)).font(.subheadline.weight(.heavy)).foregroundStyle(Palette.ink)
+                let hours = Label(Fmt.hours(days: doctor.hours.days, from: doctor.hours.fromMin, to: doctor.hours.toMin), systemImage: "clock").font(.caption).foregroundStyle(Palette.body)
+                let fee = Text(Fmt.money(doctor.feeIqd)).font(.subheadline.weight(.heavy)).foregroundStyle(Palette.ink)
+                // Side by side when there is room; stacked on small iPhones or with big text.
+                ViewThatFits(in: .horizontal) {
+                    HStack { hours.lineLimit(1); Spacer(minLength: 8); fee }
+                    VStack(alignment: .leading, spacing: 4) { hours; fee }
                 }
             }
         }
@@ -144,7 +148,7 @@ struct DoctorDetailView: View {
     var body: some View {
         ZStack {
             AppBackground()
-            ScrollView {
+            ReadableScroll {
                 if let d = doctor {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .top, spacing: 12) {
@@ -332,7 +336,7 @@ struct MyAppointmentsView: View {
     var body: some View {
         ZStack {
             AppBackground()
-            ScrollView {
+            ReadableScroll {
                 VStack(alignment: .leading, spacing: 12) {
                     if app.account == nil {
                         EmptyStateView(title: L("حجوزاتك تظهر هنا"), sub: L("سجّل دخول برقمك حتى تشوف حجوزاتك وحالتها."), icon: "calendar")
@@ -406,7 +410,7 @@ struct MyPrescriptionsView: View {
         ZStack {
             AppBackground()
             Loader(load: { () async throws -> Prescriptions in try await app.api.get("/api/my/prescriptions") }) { r, _ in
-                ScrollView {
+                ReadableScroll {
                     VStack(spacing: 12) {
                         if !error.isEmpty { Notice(text: error, tone: .bad) }
                         if r.prescriptions.isEmpty { EmptyStateView(title: L("ماكو وصفات بعد"), sub: L("لما الدكتور يكتبلك وصفة بالتطبيق تظهر هنا وتكدر تنزّلها PDF"), icon: "doc.text") }
@@ -441,7 +445,7 @@ struct AccountView: View {
     var body: some View {
         ZStack {
             AppBackground()
-            ScrollView {
+            ReadableScroll {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 12) {
                         Initial(name: app.account?.fullName ?? "•", size: 64)

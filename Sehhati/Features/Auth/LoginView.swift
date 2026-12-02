@@ -22,7 +22,7 @@ struct LoginView: View {
     var body: some View {
         ZStack {
             AppBackground()
-            ScrollView {
+            ReadableScroll {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(step == .profile ? L("أكمل بياناتك") : step == .code ? L("رمز التحقق") : L("هلا بيك")).font(.largeTitle.weight(.heavy)).foregroundStyle(Palette.ink)
                     if let reason, step == .phone { Notice(text: reason, tone: .ok) }

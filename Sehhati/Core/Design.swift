@@ -236,3 +236,57 @@ struct Loader<T, Content: View>: View {
         do { value = try await load(); error = nil } catch { self.error = error.localizedDescription }
     }
 }
+
+// MARK: - Every screen size
+
+enum Layout {
+    /// The widest a screen's content gets (iPad, landscape). Phones use their full width.
+    static let readable: CGFloat = 720
+}
+
+/// A vertical scroll whose content stays a comfortable width on iPad and is centred.
+/// On iPhones (SE to Pro Max) it simply fills the screen.
+struct ReadableScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollView {
+            content
+                .frame(maxWidth: Layout.readable)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// One column on phones, two on iPad: cards fill the width they get.
+struct AdaptiveColumns<Content: View>: View {
+    var minWidth: CGFloat = 330
+    @ViewBuilder let content: Content
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minWidth), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) { content }
+    }
+}
+
+/// Text size: follows the phone's own text size, or the size chosen in the app if that is bigger.
+/// Capped so screens stay usable at the largest accessibility sizes.
+struct AppTextSize: ViewModifier {
+    let chosen: DynamicTypeSize
+    @Environment(\.dynamicTypeSize) private var system
+    func body(content: Content) -> some View {
+        content.dynamicTypeSize(min(max(system, chosen), .accessibility2))
+    }
+}
+
+/// A settings-style form that keeps a comfortable width on iPad; unchanged on iPhones.
+struct ReadableForm<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        GeometryReader { g in
+            let side = max(0, (g.size.width - Layout.readable) / 2)
+            if side > 40 {
+                Form { content }.contentMargins(.horizontal, side, for: .scrollContent)
+            } else {
+                Form { content }
+            }
+        }
+    }
+}

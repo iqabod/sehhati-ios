@@ -8,7 +8,7 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var app = app
-        Form {
+        ReadableForm {
             if AppState.platform == "patient" {
             Section(L("اللغة") + " · Language") {
                 Picker("Language", selection: $app.settings.lang) { Text("العربية").tag("ar"); Text("English").tag("en") }.pickerStyle(.segmented)

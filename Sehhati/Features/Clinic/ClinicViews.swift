@@ -43,7 +43,7 @@ struct TodayView: View {
         let pending = appts.filter { $0.status == "pending" }
         ZStack {
             AppBackground(tint: Palette.navy)
-            ScrollView {
+            ReadableScroll {
                 VStack(alignment: .leading, spacing: 12) {
                     header
                     if !error.isEmpty { Notice(text: error, tone: .bad) }
@@ -216,7 +216,7 @@ struct WalkInSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ReadableForm {
                 if let p = picked {
                     Section("المريض") { Text("\(p.fullName) · رقم \(p.number)").font(.headline) }
                     Section("من وين إجه؟") {
@@ -279,7 +279,7 @@ struct ClinicAppointmentsView: View {
     var body: some View {
         ZStack {
             AppBackground(tint: Palette.navy)
-            ScrollView {
+            ReadableScroll {
                 VStack(alignment: .leading, spacing: 10) {
                     ActionButton(title: "+ حجز موعد لمريض", color: Palette.navy) { booking = true }
                     if !msg.isEmpty { Notice(text: msg, tone: .ok) }
@@ -316,7 +316,7 @@ struct ClinicPatientsView: View {
     var body: some View {
         ZStack {
             AppBackground(tint: Palette.navy)
-            ScrollView {
+            ReadableScroll {
                 VStack(alignment: .leading, spacing: 10) {
                     TextField("ابحث بالاسم أو رقم الموبايل أو رقم المريض", text: $q).padding(.horizontal, 14).frame(minHeight: 50).surface(radius: 16, padding: 0)
                     Text("المرضى اللي حجزوا عندك أو سجلتهم بالعيادة بس").font(.footnote).foregroundStyle(Palette.body)
@@ -367,7 +367,7 @@ struct PatientFileView: View {
     var body: some View {
         ZStack {
             AppBackground(tint: Palette.navy)
-            ScrollView {
+            ReadableScroll {
                 VStack(alignment: .leading, spacing: 12) {
                     if let p = file?.patient {
                         VStack(alignment: .leading, spacing: 4) {
@@ -510,7 +510,7 @@ struct NoteEditor: View {
     @State private var error = ""
     var body: some View {
         NavigationStack {
-            Form {
+            ReadableForm {
                 Section("الشكوى") { TextField("الشكوى", text: $complaint, axis: .vertical) }
                 Section("العلامات الحيوية (اختياري)") {
                     TextField("الضغط مثل 120/80", text: $bp).keyboardType(.numbersAndPunctuation)
@@ -587,7 +587,7 @@ struct RxEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ReadableForm {
                 ForEach(items.indices, id: \.self) { i in
                     Section("الدواء \(i + 1)") {
                         TextField("اسم الدواء", text: $items[i].name).environment(\.layoutDirection, .leftToRight)
@@ -657,7 +657,7 @@ struct ManualBookingSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ReadableForm {
                 if let p = patient {
                     Section("المريض") {
                         Text("\(p.fullName) · رقم \(p.number)").font(.headline)

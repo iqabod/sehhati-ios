@@ -5,13 +5,21 @@ struct SehhatiApp: App {
     @UIApplicationDelegateAdaptor(PushDelegate.self) private var push
     @State private var app = AppState()
 
+    @ViewBuilder private var root: some View {
+        #if DEBUG
+        if let shot = Shot.name { ShotRoot(name: shot) } else { RootView() }
+        #else
+        RootView()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
-            RootView()
+            root
                 .environment(app)
                 .environment(\.layoutDirection, app.layoutDirection)
                 .preferredColorScheme(app.colorScheme)
-                .dynamicTypeSize(app.typeSize)
+                .modifier(AppTextSize(chosen: app.typeSize))
                 .tint(AppState.platform == "clinic" ? Palette.navy : Palette.teal)
         }
     }

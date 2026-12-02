@@ -9,7 +9,7 @@ struct GuestAccountView: View {
     var body: some View {
         ZStack {
             AppBackground()
-            ScrollView {
+            ReadableScroll {
                 VStack(spacing: 16) {
                     HStack {
                         Spacer()

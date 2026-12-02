@@ -23,7 +23,7 @@ struct NotificationsView: View {
         ZStack {
             AppBackground()
             Loader(load: { () async throws -> Notes in try await app.api.get("/api/notifications") }) { notes, _ in
-                ScrollView {
+                ReadableScroll {
                     VStack(spacing: 10) {
                         if notes.notifications.isEmpty { EmptyStateView(title: L("ماكو إشعارات"), sub: L("تأكيد الحجز وأي تغيير بالموعد يوصلك هنا"), icon: "bell") }
                         ForEach(notes.notifications) { n in

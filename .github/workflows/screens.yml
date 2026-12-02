@@ -1,0 +1,26 @@
+name: Screens on every size (simulators)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  screens:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Screenshots on iPhone SE, SE with big text, Pro Max and iPad
+        run: bash scripts/screens.sh
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: shots
+          retention-days: 14

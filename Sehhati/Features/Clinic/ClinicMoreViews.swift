@@ -11,7 +11,7 @@ struct ClinicMoreView: View {
         let isDoctor = a?.role == "doctor"
         ZStack {
             AppBackground(tint: Palette.navy)
-            ScrollView {
+            ReadableScroll {
                 VStack(spacing: 10) {
                     if a?.can("schedule") == true { link("clock.fill", "أوقات الدوام والإجازات") { HoursView() } }
                     if isDoctor {
@@ -108,7 +108,7 @@ struct DayLedgerView: View {
     @State private var forceAsk: String?
 
     var body: some View {
-        ScrollView {
+        ReadableScroll {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Button { day = Fmt.addDays(day, -1) } label: { Image(systemName: "chevron.right") }
@@ -228,7 +228,7 @@ struct LedgerEntrySheet: View {
     var cats: [(String, String)] { kind == "income" ? incomeCats : expenseCats }
     var body: some View {
         NavigationStack {
-            Form {
+            ReadableForm {
                 Section("النوع") { Picker("النوع", selection: $category) { ForEach(cats, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.inline).labelsHidden() }
                 Section("المبلغ بالدينار") { TextField("مثلاً 25000", text: $amount).keyboardType(.numberPad).environment(\.layoutDirection, .leftToRight) }
                 Section("ملاحظة (اختياري)") { TextField("ملاحظة", text: $note) }
@@ -253,7 +253,7 @@ struct ReportsView: View {
     @State private var r: Report?
     @State private var error = ""
     var body: some View {
-        ScrollView {
+        ReadableScroll {
             VStack(alignment: .leading, spacing: 12) {
                 Picker("", selection: $range) { Text("7 أيام").tag(7); Text("30 يوم").tag(30); Text("90 يوم").tag(90) }.pickerStyle(.segmented)
                 if !error.isEmpty { Notice(text: error, tone: .bad) }
@@ -300,7 +300,7 @@ struct HoursView: View {
     @State private var leaveReason = ""
 
     var body: some View {
-        Form {
+        ReadableForm {
             if !error.isEmpty { Section { Text(error).foregroundStyle(Palette.red) } }
             if !msg.isEmpty { Section { Text(msg).foregroundStyle(Palette.green) } }
             if s != nil {
@@ -373,7 +373,7 @@ struct StaffView: View {
     @State private var error = ""
     @State private var msg = ""
     var body: some View {
-        Form {
+        ReadableForm {
             Section(footer: Text("الموظف يدخل برقمه ورمز يوصله. يشوف الدور والمواعيد والحسابات حسب الصلاحيات اللي تنطيه، وما يشوف السجل الطبي أبداً.")) {
                 TextField("اسم الموظف", text: $name)
                 TextField("رقم الموبايل", text: $phone).keyboardType(.phonePad).environment(\.layoutDirection, .leftToRight)
@@ -421,7 +421,7 @@ struct BranchesView: View {
     @State private var address = ""
     @State private var error = ""
     var body: some View {
-        Form {
+        ReadableForm {
             Section("فرع جديد") {
                 TextField("اسم الفرع", text: $name)
                 TextField("المدينة", text: $city)
@@ -460,7 +460,7 @@ struct QrView: View {
     var body: some View {
         ZStack {
             AppBackground(tint: Palette.navy)
-            ScrollView {
+            ReadableScroll {
                 VStack(spacing: 14) {
                     if !error.isEmpty { Notice(text: error, tone: .bad) }
                     if let info, let img = QR.image(info.url) {
@@ -501,7 +501,7 @@ struct DocumentsView: View {
     @State private var msg = ""
     let kinds = [("license", "إجازة ممارسة المهنة"), ("id_card", "الهوية"), ("degree", "الشهادة"), ("other", "وثيقة ثانية")]
     var body: some View {
-        Form {
+        ReadableForm {
             Section(footer: Text("الوثائق تنحفظ على الخادم ويشوفها فريق الإدارة بس حتى يوثّقون حسابك. ما تظهر للمرضى.")) {
                 Picker("نوع الوثيقة", selection: $kind) { ForEach(kinds, id: \.0) { Text($0.1).tag($0.0) } }
                 PhotosPicker(selection: $item, matching: .images) { Label("اختار صورة الوثيقة", systemImage: "photo") }

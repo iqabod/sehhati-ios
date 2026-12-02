@@ -11,7 +11,7 @@ struct DoctorWelcomeView: View {
         NavigationStack {
             ZStack {
                 AppBackground()
-                ScrollView {
+                ReadableScroll {
                     VStack(spacing: 18) {
                         HStack {
                             Spacer()
