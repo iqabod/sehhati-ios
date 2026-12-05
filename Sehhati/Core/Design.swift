@@ -176,9 +176,13 @@ struct LabeledField: View {
     var keyboard: UIKeyboardType = .default
     var ltr = false
     var multiline = false
+    @FocusState private var focused: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            // Tapping the label puts the cursor in its field, like on the web.
             Text(label).font(.subheadline.weight(.heavy)).foregroundStyle(Palette.ink)
+                .contentShape(Rectangle()).onTapGesture { focused = true }
+                .accessibilityHidden(true)
             Group {
                 if multiline {
                     TextField(placeholder, text: $text, axis: .vertical).lineLimit(3...6)
@@ -186,6 +190,7 @@ struct LabeledField: View {
                     TextField(placeholder, text: $text)
                 }
             }
+            .focused($focused)
             .keyboardType(keyboard)
             .multilineTextAlignment(ltr ? .center : .leading)
             .environment(\.layoutDirection, ltr ? .leftToRight : .rightToLeft)

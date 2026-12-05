@@ -78,7 +78,9 @@ struct DoctorsView: View {
             }
             Spacer()
             if app.account != nil { NavigationLink { NotificationsView() } label: {
-                Image(systemName: "bell.fill").font(.title3).foregroundStyle(Palette.tealDark).frame(width: 44, height: 44).surface(radius: 14, padding: 0)
+                Image(systemName: "bell.fill").font(.title3).foregroundStyle(Palette.tealDark).frame(width: 44, height: 44)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.border, lineWidth: 1))
             }
             .accessibilityLabel(L("الإشعارات")) }
         }
