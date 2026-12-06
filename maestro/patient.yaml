@@ -59,7 +59,7 @@ name: patient journey
     timeout: 8000
 - tapOn: "الاسم الكامل"
 - inputText: "Zainab Ali"
-- hideKeyboard
+- tapOn: "تم"
 - takeScreenshot: shots/p05-profile
 - tapOn: "إنشاء الحساب"
 - extendedWaitUntil:
@@ -105,7 +105,7 @@ name: patient journey
 - tapOn: "الاسم"
 - eraseText: 20
 - inputText: "Zainab Ali Hasan"
-- hideKeyboard
+- tapOn: "تم"
 - tapOn: "حفظ"
 - takeScreenshot: shots/p09-account
 - scrollUntilVisible:

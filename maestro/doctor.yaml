@@ -18,7 +18,7 @@ name: doctor journey
 - tapOn: "اكتب رمز التحقق"
 - inputText: "123456"
 - extendedWaitUntil:
-    notVisible: "طلبات تحتاج ردك.*"
+    notVisible: "اختصارات"
     timeout: 4000
 - takeScreenshot: shots/d02-patient-number-refused
 - tapOn: "غيّر الرقم"
@@ -29,7 +29,7 @@ name: doctor journey
 - tapOn: "اكتب رمز التحقق"
 - inputText: "123456"
 - extendedWaitUntil:
-    visible: "طلبات تحتاج ردك.*"
+    visible: "اختصارات"
     timeout: 10000
 - takeScreenshot: shots/d03-today
 - tapOn:
@@ -37,8 +37,10 @@ name: doctor journey
     optional: true
 - takeScreenshot: shots/d03b-home-shortcuts
 # a walk-in patient, from the home shortcut
-- tapOn: "+ إضافة مريض مباشر"
-- tapOn: "+ مريض جديد"
+- scrollUntilVisible:
+    element: "\\+ إضافة مريض مباشر"
+- tapOn: "\\+ إضافة مريض مباشر"
+- tapOn: "\\+ مريض جديد"
 - tapOn: "اسم المريض"
 - inputText: "Walk In Test"
 - tapOn: "سجّل المريض"
@@ -68,7 +70,7 @@ name: doctor journey
 - back
 # money
 - tapOn: "الحسابات"
-- tapOn: "+ وارد"
+- tapOn: "\\+ وارد"
 - tapOn: "احفظ"
 - takeScreenshot: shots/d07-ledger
 # more: TV screen, sign out
@@ -97,6 +99,6 @@ name: doctor journey
 - tapOn:
     text: "Walk In Test"
     optional: true
-- assertNotVisible: "+ وصفة"
-- assertNotVisible: "+ ملاحظة"
+- assertNotVisible: "\\+ وصفة"
+- assertNotVisible: "\\+ ملاحظة"
 - takeScreenshot: shots/d10-reception-no-record

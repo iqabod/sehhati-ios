@@ -42,6 +42,8 @@ struct LoginView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
     }
 
     private var phoneStep: some View {

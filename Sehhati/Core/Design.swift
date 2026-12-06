@@ -295,3 +295,18 @@ struct ReadableForm<Content: View>: View {
         }
     }
 }
+
+// MARK: - Keyboard
+
+extension View {
+    /// A «تم» button above the keyboard, so number pads (which have no return key) can always be closed.
+    func keyboardDoneButton() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button(L("تم")) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+                    .font(.headline)
+            }
+        }
+    }
+}

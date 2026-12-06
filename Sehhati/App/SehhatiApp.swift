@@ -20,6 +20,7 @@ struct SehhatiApp: App {
                 .environment(\.layoutDirection, app.layoutDirection)
                 .preferredColorScheme(app.colorScheme)
                 .modifier(AppTextSize(chosen: app.typeSize))
+                .keyboardDoneButton()
                 .tint(AppState.platform == "clinic" ? Palette.navy : Palette.teal)
         }
     }
