@@ -61,7 +61,7 @@ struct TodayView: View {
                     if !msg.isEmpty { Notice(text: msg, tone: .ok) }
                     if let h = home, !hidden.contains("alerts") { HomeAlerts(alerts: h.alerts) }
                     if let h = home, !h.actions.isEmpty {
-                        HomeShortcuts(actions: h.actions, onTap: { Task { await run($0) } }, onEdit: { sheet = .shortcuts })
+                        HomeShortcuts(actions: h.actions, onTap: { a in Task { await run(a) } }, onEdit: { sheet = .shortcuts })
                     } else {
                         ActionButton(title: "+ إضافة مريض مباشر", color: Palette.navy) { walkIn = true }
                     }
