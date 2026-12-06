@@ -35,8 +35,10 @@ name: doctor journey
 - tapOn:
     text: "قبول"
     optional: true
-# a walk-in patient
-- tapOn: "+ إضافة مريض مباشر"
+- takeScreenshot: shots/d03b-home-shortcuts
+# a walk-in patient, from the home shortcut
+- tapOn:
+    id: "shortcut-walk_in"
 - tapOn: "+ مريض جديد"
 - tapOn: "اسم المريض"
 - inputText: "Walk In Test"

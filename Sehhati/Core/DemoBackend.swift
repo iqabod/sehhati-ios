@@ -19,6 +19,7 @@ actor DemoBackend: Backend {
     private var notes: [J] = []              // medical notes (latest version) + "versions"
     private var rx: [J] = []
     private var ledger: [J] = []
+    private var prefs: [String: J] = [:]   // phone → settings (home shortcuts…)
     private var closures: [String: J] = [:]
     private var notifications: [String: [J]] = [:]
     private var staff: [J] = []
@@ -218,7 +219,7 @@ actor DemoBackend: Backend {
             let mine = appts.filter { ($0["patientPhone"] as? String) == (me?["phone"] as? String) && ["pending", "confirmed"].contains($0["status"] as? String ?? "") }
             if mine.count >= 3 { throw fail(409, "too_many", "عندك 3 مواعيد قادمة، هذا الحد الأعلى") }
             if mine.contains(where: { ($0["doctorId"] as? String) == did && ($0["day"] as? String) == day }) { throw fail(409, "same_day", "عندك موعد عند نفس الدكتور بهاليوم") }
-            let a: J = ["id": next("ap"), "doctorId": did, "day": day, "startMin": min, "status": "pending", "source": "app", "reason": b["reason"] ?? "",
+            let a: J = ["id": next("ap"), "doctorId": did, "day": day, "startMin": min, "status": "pending", "source": "app", "kind": (b["kind"] as? String) == "followup" ? "followup" : "new", "reason": b["reason"] ?? "",
                         "patientName": me?["fullName"] ?? "", "patientPhone": me?["phone"] ?? "", "branch": NSNull(), "movedFrom": NSNull(), "createdAt": now]
             appts.append(a)
             if did == "d1" { notify("+9647701234567", "طلب حجز جديد", "موعد \(Fmt.dateAt(day, min))") }
@@ -257,6 +258,27 @@ actor DemoBackend: Backend {
             throw fail(501, "trial", "ملف PDF ينعمل على الخادم. بوضع التجربة تشوف الوصفة داخل التطبيق بس")
 
         // ── clinic ──
+        case ("GET", "doctor", "home"):
+            return try out(try home())
+        case ("GET", "me", "prefs"):
+            _ = try role()
+            return try out(["prefs": prefs[me?["phone"] as? String ?? ""] ?? [:]])
+        case ("PUT", "me", "prefs"):
+            _ = try role()
+            let key = b["key"] as? String ?? "", ph = me?["phone"] as? String ?? ""
+            let ids = Self.homeActions.map(\.0)
+            switch key {
+            case "home.actions":
+                if let v = b["value"] as? [String] {
+                    guard (1...9).contains(v.count), Set(v).count == v.count, v.allSatisfy(ids.contains) else { throw fail(422, "bad_pref", "اختار من 1 لحد 9 اختصارات") }
+                }
+            case "home.hidden", "calendar.view": break
+            default: throw fail(422, "bad_pref", "إعداد مو معروف")
+            }
+            var mine = prefs[ph] ?? [:]
+            if b["value"] == nil || b["value"] is NSNull { mine[key] = nil } else { mine[key] = b["value"] }
+            prefs[ph] = mine
+            return try out(["prefs": mine])
         case ("GET", "doctor", "dashboard"):
             let d = try doctorFor()
             let today = Fmt.today
@@ -319,7 +341,8 @@ actor DemoBackend: Backend {
             if appts.contains(where: { ($0["clinicPatientId"] as? String) == (cp["id"] as? String) && ($0["day"] as? String) == day && ["pending", "confirmed"].contains($0["status"] as? String ?? "") }) {
                 throw fail(409, "same_day", "هالمريض عنده موعد بنفس اليوم")
             }
-            let a: J = ["id": next("ap"), "doctorId": did, "day": day, "startMin": min, "status": "confirmed", "source": b["source"] ?? "phone", "reason": b["reason"] ?? "",
+            let a: J = ["id": next("ap"), "doctorId": did, "day": day, "startMin": min, "status": "confirmed", "source": b["source"] ?? "phone",
+                        "kind": (b["kind"] as? String).flatMap { ["new", "followup", "procedure", "urgent"].contains($0) ? $0 : nil } ?? "new", "reason": b["reason"] ?? "",
                         "patientName": cp["fullName"] ?? "", "patientPhone": cp["phone"] ?? NSNull(), "clinicPatientId": cp["id"] ?? "", "branch": NSNull(), "movedFrom": NSNull(), "createdAt": now]
             appts.append(a)
             addAudit(actor(), "appointment.create.clinic", a["id"] as? String ?? "")
@@ -606,6 +629,63 @@ actor DemoBackend: Backend {
     private func adminPatient(_ u: J) -> J {
         ["id": u["id"] ?? "", "fullName": u["fullName"] ?? "", "phone": u["phone"] ?? "", "status": u["status"] ?? "active", "age": 30,
          "bookings": appts.filter { ($0["patientPhone"] as? String) == (u["phone"] as? String) }.count, "noShows": 0, "createdAt": u["createdAt"] ?? now]
+    }
+
+    /// Home shortcuts and what each needs ("doctor" = the doctor himself). Same list as the server.
+    static let homeActions: [(String, String)] = [
+        ("book", "appointments"), ("walk_in", "queue"), ("call_next", "queue"), ("add_patient", "patients"), ("patients", "patients"),
+        ("new_rx", "doctor"), ("new_note", "doctor"), ("upload_rx", "doctor"), ("add_income", "ledger"), ("add_expense", "ledger"),
+        ("reports", "reports"), ("schedule", "schedule"), ("display", "queue"),
+    ]
+    /// The doctor's home, worked out like the server does: counts, money written down today, today's timeline, rule alerts.
+    private func home() throws -> J {
+        let did = try doctorFor(); try needPerm("queue")
+        let isDoctor = try role() == "doctor"
+        let perms = isDoctor ? ["queue", "appointments", "patients", "ledger", "ledger_close", "reports", "schedule"] : ((me?["staff"] as? J)?["perms"] as? [String] ?? [])
+        let can = { (p: String) in perms.contains(p) }
+        let today = Fmt.today, nowMin = Fmt.nowMin()
+        let mine = appts.filter { ($0["doctorId"] as? String) == did }
+        let todays = mine.filter { ($0["day"] as? String) == today }
+        func st(_ x: J) -> String { x["status"] as? String ?? "" }
+        let counts: J = [
+            "todayAppointments": todays.filter { ["pending", "confirmed", "completed"].contains(st($0)) }.count,
+            "needConfirmation": mine.filter { st($0) == "pending" }.count,
+            "waiting": visits.filter { st($0) == "waiting" }.count,
+            "inConsultation": visits.filter { st($0) == "in_consultation" }.count,
+            "seenToday": visits.filter { st($0) == "completed" }.count,
+            "cancelledToday": todays.filter { st($0) == "cancelled" }.count,
+            "noShowToday": todays.filter { st($0) == "no_show" }.count + visits.filter { st($0) == "no_show" }.count,
+            "newPatientsToday": cpatients.filter { ($0["createdAt"] as? Double ?? 0) >= now - Double(nowMin) * 60_000 }.count,
+            "followupsToday": todays.filter { ($0["kind"] as? String) == "followup" && ["pending", "confirmed", "completed"].contains(st($0)) }.count,
+        ]
+        let timeline: [J] = todays.filter { ["pending", "confirmed", "completed", "no_show"].contains(st($0)) }
+            .sorted { ($0["startMin"] as? Int ?? 0) < ($1["startMin"] as? Int ?? 0) }
+            .map { a in
+                let v = visits.first { ($0["appointmentId"] as? String) == (a["id"] as? String) }
+                return ["id": a["id"] ?? "", "startMin": a["startMin"] ?? 0, "kind": a["kind"] ?? "new", "status": st(a), "source": a["source"] ?? "app",
+                        "patientId": a["clinicPatientId"] ?? NSNull(), "patientName": a["patientName"] ?? "", "arrival": v?["status"] ?? NSNull(), "ticket": v?["ticket"] ?? NSNull()]
+            }
+        var alerts: [J] = []
+        let long = visits.filter { st($0) == "waiting" && ($0["arrivedAt"] as? Double ?? now) <= now - 30 * 60_000 }
+        if can("queue"), let first = long.first {
+            alerts.append(["kind": "waiting_long", "level": "warn", "count": long.count,
+                           "text": long.count == 1 ? "رقم \(first["ticket"] ?? 0) ينتظر من \(Int((now - (first["arrivedAt"] as? Double ?? now)) / 60_000)) دقيقة" : "\(long.count) مرضى ينتظرون من أكثر من نص ساعة"])
+        }
+        if can("appointments") {
+            let late = timeline.filter { ($0["status"] as? String) == "confirmed" && $0["arrival"] is NSNull && ($0["startMin"] as? Int ?? 0) <= nowMin - 15 }
+            if let l = late.first { alerts.append(["kind": "not_arrived", "level": "warn", "count": late.count, "text": late.count == 1 ? "\(l["patientName"] ?? "مريض") ما وصل لموعد \(Fmt.time(l["startMin"] as? Int ?? 0))" : "\(late.count) مواعيد فات وقتها وأصحابها ما وصلوا"]) }
+            if let s = timeline.first(where: { ($0["status"] as? String) == "confirmed" && $0["arrival"] is NSNull && ($0["startMin"] as? Int ?? 0) > nowMin && ($0["startMin"] as? Int ?? 0) <= nowMin + 30 }) {
+                alerts.append(["kind": "next_soon", "level": "info", "text": "الموعد الجاي \(Fmt.time(s["startMin"] as? Int ?? 0)): \(s["patientName"] ?? "مريض")"])
+            }
+        }
+        if (schedule["paused"] as? Bool) == true { alerts.append(["kind": "paused", "level": "info", "text": "الحجز من التطبيق موقّف هسه"]) }
+        let allowed = Self.homeActions.filter { $0.1 == "doctor" ? isDoctor : can($0.1) }.map(\.0)
+        let p = prefs[me?["phone"] as? String ?? ""] ?? [:]
+        let chosen = (p["home.actions"] as? [String]) ?? ["book", "walk_in", "call_next", "add_patient", "new_rx", "add_expense", "patients", "reports"]
+        let t = (dayLedger(today)["totals"] as? J) ?? [:]
+        return ["doctor": ["id": did, "name": "د. علي حسن", "specialty": "باطنية", "paused": schedule["paused"] ?? false], "today": today, "nowMin": nowMin,
+                "counts": counts, "money": can("ledger") ? t : NSNull(), "timeline": timeline, "alerts": alerts,
+                "actions": chosen.filter(allowed.contains), "available": allowed, "hidden": p["home.hidden"] ?? []]
     }
 
     private func dayLedger(_ raw: String) -> J {

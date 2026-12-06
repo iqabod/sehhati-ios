@@ -350,6 +350,7 @@ let EN: [String: String] = [
     "ملغاة": "Cancelled",
     "ملغي": "Cancelled",
     "مواعيدي": "My appointments",
+    "مراجعة": "Follow-up",
     "موعدك الجاي": "Your next appointment",
     "موعدك الجاي عند {doctor}، {when}. اضغط حتى تشوف مواعيدك": "Your next appointment with {doctor}, {when}. Tap to see your appointments",
     "موعدك الحالي {when}. اختار الوقت الجديد.": "Your current appointment is {when}. Choose the new time.",

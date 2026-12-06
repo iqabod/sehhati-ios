@@ -378,7 +378,10 @@ struct MyAppointmentsView: View {
                 Spacer()
                 StatusPill(status: a.status)
             }
-            Text(L(a.specialty ?? "")).font(.subheadline.weight(.bold)).foregroundStyle(Palette.tealDark)
+            HStack(spacing: 6) {
+                Text(L(a.specialty ?? "")).font(.subheadline.weight(.bold)).foregroundStyle(Palette.tealDark)
+                if a.kind == "followup" { Pill(text: L("مراجعة")) }
+            }
             Label(Fmt.dateAt(a.day, a.startMin), systemImage: "calendar").font(.subheadline.weight(.semibold))
             if let b = a.branch { Label(b, systemImage: "mappin").font(.footnote) }
             if let m = a.movedFrom { Text(L("كان {when}", ["when": Fmt.dateAt(m.day, m.startMin)])).font(.footnote).foregroundStyle(Palette.body) }

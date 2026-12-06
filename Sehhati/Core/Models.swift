@@ -76,6 +76,7 @@ struct Appointment: Codable, Identifiable {
     let startMin: Int
     var status: String
     let source: String?
+    var kind: String? = nil
     let reason: String?
     let patientName: String?
     let patientPhone: String?
@@ -203,3 +204,30 @@ struct AdminRoles: Decodable {
 struct AuditEntry: Decodable, Identifiable { let id: Int; let at: Double; let actor: String; let action: String; let target: String?; let ok: Int }
 struct Audit: Decodable { let entries: [AuditEntry] }
 struct OK: Decodable {}
+
+/// The clinic home screen (GET /api/doctor/home).
+struct ClinicHome: Decodable {
+    struct D: Decodable { let id: String; let name: String; let specialty: String?; let paused: Bool }
+    struct Money: Decodable { let income: Int; let expenses: Int; let net: Int }
+    struct Item: Decodable, Identifiable {
+        let id: String; let startMin: Int; let kind: String; let status: String; let source: String
+        let patientId: String?; let patientName: String; let arrival: String?; let ticket: Int?
+    }
+    struct Alert: Decodable, Hashable { let kind: String; let level: String; let text: String; let count: Int? }
+    let doctor: D
+    let today: String
+    let counts: [String: Int]
+    let money: Money?
+    let timeline: [Item]
+    let alerts: [Alert]
+    let actions: [String]
+    let available: [String]
+    let hidden: [String]
+}
+struct Prefs: Decodable { let prefs: [String: AnyJSON] }
+/// Any JSON value, for settings we only pass through.
+struct AnyJSON: Decodable { init(from d: Decoder) throws { _ = try? d.singleValueContainer() } }
+
+/// Kinds of visit, as the clinic and the patient see them.
+let kindLabels: [String: String] = ["new": "كشف جديد", "followup": "مراجعة", "procedure": "إجراء", "urgent": "مستعجل"]
+struct Done: Decodable {}
