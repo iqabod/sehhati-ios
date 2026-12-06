@@ -121,7 +121,8 @@ struct DayLedgerView: View {
                 if !error.isEmpty { Notice(text: error, tone: .bad) }
                 if !msg.isEmpty { Notice(text: msg, tone: .ok) }
                 if let l {
-                    HStack(spacing: 8) {
+                    // Three across when they fit; they wrap on small phones or with big text.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
                         total("الوارد", l.totals.income, Palette.green)
                         total("المصروف", l.totals.expenses, Palette.red)
                         total("الصافي", l.totals.net, Palette.navy)
