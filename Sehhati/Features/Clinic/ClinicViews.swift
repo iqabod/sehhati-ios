@@ -60,10 +60,10 @@ struct TodayView: View {
                     if !error.isEmpty { Notice(text: error, tone: .bad) }
                     if !msg.isEmpty { Notice(text: msg, tone: .ok) }
                     if let h = home, !hidden.contains("alerts") { HomeAlerts(alerts: h.alerts) }
+                    // The most used action stays where it always was; the shortcuts add to it.
+                    ActionButton(title: "+ إضافة مريض مباشر", color: Palette.navy) { walkIn = true }
                     if let h = home, !h.actions.isEmpty {
                         HomeShortcuts(actions: h.actions, onTap: { a in Task { await run(a) } }, onEdit: { sheet = .shortcuts })
-                    } else {
-                        ActionButton(title: "+ إضافة مريض مباشر", color: Palette.navy) { walkIn = true }
                     }
                     if let h = home, !hidden.contains("timeline"), app.account?.can("appointments") == true {
                         HomeTimeline(items: h.timeline, canOpen: app.account?.can("patients") == true).id("timeline")
