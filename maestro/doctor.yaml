@@ -43,6 +43,7 @@ name: doctor journey
 - tapOn: "\\+ مريض جديد"
 - tapOn: "اسم المريض"
 - inputText: "Walk In Test"
+- tapOn: "تم"
 - tapOn: "سجّل المريض"
 - extendedWaitUntil:
     visible: "أضفه لقائمة الانتظار"

@@ -64,6 +64,7 @@ struct DoctorsView: View {
         .navigationDestination(for: Doctor.self) { DoctorDetailView(doctorId: $0.id) }
         // Leaving for a doctor's page closes the keyboard, so it does not pop up again on the way back.
         .onDisappear { searching = false }
+        .onAppear { searching = false; UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
         .task(id: "\(q)|\(spec)|\(area)") {
             try? await Task.sleep(nanoseconds: q.isEmpty ? 0 : 300_000_000)
             await load()

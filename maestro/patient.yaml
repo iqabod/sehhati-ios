@@ -75,6 +75,9 @@ name: patient journey
 - tapOn:
     text: "Continue"
     optional: true
+- tapOn:
+    text: "تم"
+    optional: true
 - tapOn: "مواعيدي"
 - extendedWaitUntil:
     visible: "د. علي حسن"
