@@ -152,7 +152,7 @@ struct TodayView: View {
             Text([app.account?.staff.map { "\($0.doctorName) · \($0.title == "manager" ? "مدير العيادة" : "الاستقبال")" }, Fmt.longDate(Fmt.today), dash?.doctor.paused == true ? "الحجز موقّف" : nil].compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
             // Each number opens the part of the screen it counts.
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 6)], spacing: 6) {
                 tile("مواعيد اليوم", home?.counts["todayAppointments"] ?? dash?.counts["todayAppointments"]) { withAnimation { proxy.scrollTo("timeline", anchor: .top) } }
                 tile("تحتاج تأكيد", home?.counts["needConfirmation"] ?? dash?.counts["needConfirmation"]) { withAnimation { proxy.scrollTo("requests", anchor: .top) } }
                 tile("ينتظرون", home?.counts["waiting"] ?? dash?.counts["waitingNow"]) { withAnimation { proxy.scrollTo("queue", anchor: .top) } }
@@ -171,11 +171,12 @@ struct TodayView: View {
     private func tile(_ t: String, _ n: Int?, tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(t).font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.8))
-                Text(n.map { $0 >= 10_000 ? Fmt.money($0).replacingOccurrences(of: " د.ع", with: "") : String($0) } ?? "–").font(.title.weight(.black)).foregroundStyle(.white)
+                Text(t).font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.8)).lineLimit(2)
+                Text(n.map { $0 >= 10_000 ? Fmt.money($0).replacingOccurrences(of: " د.ع", with: "") : String($0) } ?? "–").font(.title2.weight(.black)).foregroundStyle(.white)
                     .minimumScaleFactor(0.6).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+            // Compact, three across on a phone, so the live queue stays near the top.
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.vertical, 8)
             .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)

@@ -55,8 +55,8 @@ name: doctor journey
 - scrollUntilVisible:
     element: "نادِ التالي.*"
 - tapOn: "نادِ التالي.*"
-- extendedWaitUntil:
-    visible: "خلصت المعاينة"
+- scrollUntilVisible:
+    element: "خلصت المعاينة"
     timeout: 8000
 - takeScreenshot: shots/d05-in-consultation
 - tapOn: "خلصت المعاينة"

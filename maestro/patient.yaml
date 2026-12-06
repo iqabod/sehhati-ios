@@ -16,6 +16,10 @@ name: patient journey
 - tapOn: "الكل"
 - tapOn: "اسم الدكتور أو الاختصاص"
 - inputText: "zzzz"
+# the simulator's one-time keyboard tip, if it shows
+- tapOn:
+    text: "Continue"
+    optional: true
 - extendedWaitUntil:
     visible: "ماكو أطباء بهالبحث"
     timeout: 5000
@@ -68,6 +72,9 @@ name: patient journey
 - takeScreenshot: shots/p06-booked
 - tapOn: "تم"
 # my appointments
+- tapOn:
+    text: "Continue"
+    optional: true
 - tapOn: "مواعيدي"
 - extendedWaitUntil:
     visible: "د. علي حسن"
