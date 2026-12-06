@@ -20,6 +20,7 @@ struct DoctorsView: View {
     @State private var list: DoctorList?
     @State private var error = ""
     @State private var turns: [Turn] = []
+    @FocusState private var searching: Bool
 
     var body: some View {
         ZStack {
@@ -29,6 +30,7 @@ struct DoctorsView: View {
                     header
                     ForEach(turns) { TurnCard(turn: $0) }
                     TextField(L("اسم الدكتور أو الاختصاص"), text: $q)
+                        .focused($searching)
                         .padding(.horizontal, 14).frame(minHeight: 50).surface(radius: 16, padding: 0)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -60,6 +62,8 @@ struct DoctorsView: View {
             .refreshable { await load() }
         }
         .navigationDestination(for: Doctor.self) { DoctorDetailView(doctorId: $0.id) }
+        // Leaving for a doctor's page closes the keyboard, so it does not pop up again on the way back.
+        .onDisappear { searching = false }
         .task(id: "\(q)|\(spec)|\(area)") {
             try? await Task.sleep(nanoseconds: q.isEmpty ? 0 : 300_000_000)
             await load()

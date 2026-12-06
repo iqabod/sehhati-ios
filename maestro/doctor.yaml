@@ -67,7 +67,6 @@ name: doctor journey
     timeout: 8000
 - tapOn: "Walk In Test"
 - takeScreenshot: shots/d06-patient-file
-- back
 # money
 - tapOn: "الحسابات"
 - tapOn: "\\+ وارد"
@@ -77,7 +76,7 @@ name: doctor journey
 - tapOn: "المزيد"
 - tapOn: "شاشة الانتظار"
 - takeScreenshot: shots/d08-tv-screen
-- back
+- tapOn: "المزيد"
 - scrollUntilVisible:
     element: "تسجيل خروج"
 - tapOn: "تسجيل خروج"

@@ -68,6 +68,11 @@ struct QueueDisplayView: View {
         .task { while !Task.isCancelled { if let r: Visits = try? await app.api.get("/api/doctor/visits") { visits = r.visits }; try? await Task.sleep(nanoseconds: 5_000_000_000) } }
         .navigationTitle("شاشة الانتظار")
         .navigationBarTitleDisplayMode(.inline)
+        // White back button and title on the dark screen (navy on navy could not be seen).
+        .toolbarBackground(Palette.navy, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .tint(.white)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }

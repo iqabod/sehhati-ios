@@ -259,6 +259,8 @@ struct ReadableScroll<Content: View>: View {
                 .frame(maxWidth: Layout.readable)
                 .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
     }
 }
 
@@ -287,11 +289,14 @@ struct ReadableForm<Content: View>: View {
     var body: some View {
         GeometryReader { g in
             let side = max(0, (g.size.width - Layout.readable) / 2)
-            if side > 40 {
-                Form { content }.contentMargins(.horizontal, side, for: .scrollContent)
-            } else {
-                Form { content }
+            Group {
+                if side > 40 {
+                    Form { content }.contentMargins(.horizontal, side, for: .scrollContent)
+                } else {
+                    Form { content }
+                }
             }
+            .keyboardDoneButton()
         }
     }
 }
